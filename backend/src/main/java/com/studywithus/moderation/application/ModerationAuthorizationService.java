@@ -61,7 +61,7 @@ public class ModerationAuthorizationService {
             case MEDIA -> {
                 MediaAsset asset = mediaAssetRepository.findById(targetId)
                         .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "MEDIA_NOT_FOUND", "Mídia não encontrada"));
-                if (asset.getPurpose() == MediaPurpose.COMMUNITY_COVER && asset.getTargetId() != null) {
+                if (isCommunityMedia(asset.getPurpose()) && asset.getTargetId() != null) {
                     assertCommunityModerator(asset.getTargetId(), reviewerId);
                 } else if (!isPlatformAdmin()) {
                     throw new DomainException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Apenas administradores da plataforma podem moderar esta mídia");
@@ -81,11 +81,15 @@ public class ModerationAuthorizationService {
                     .orElse(null);
             case COMMUNITY -> targetId;
             case MEDIA -> mediaAssetRepository.findById(targetId)
-                    .filter(asset -> asset.getPurpose() == MediaPurpose.COMMUNITY_COVER)
+                    .filter(asset -> isCommunityMedia(asset.getPurpose()))
                     .map(MediaAsset::getTargetId)
                     .orElse(null);
             case USER -> null;
         };
+    }
+
+    private boolean isCommunityMedia(MediaPurpose purpose) {
+        return purpose == MediaPurpose.COMMUNITY_COVER || purpose == MediaPurpose.COMMUNITY_BANNER;
     }
 
     public void assertCommunityModerator(UUID communityId, UUID reviewerId) {

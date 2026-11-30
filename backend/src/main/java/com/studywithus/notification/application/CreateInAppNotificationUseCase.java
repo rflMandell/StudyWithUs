@@ -33,11 +33,6 @@ public class CreateInAppNotificationUseCase implements UseCase<CreateNotificatio
         NotificationPreferences preferences = preferencesRepository.findByUserId(command.userId())
                 .orElseGet(() -> NotificationPreferences.createDefault(command.userId()));
 
-        if (!preferences.isCategoryEnabled(command.type())) {
-            log.debug("Notification of type {} suppressed by user {} preferences", command.type(), command.userId());
-            return Optional.empty();
-        }
-
         InAppNotification notification = InAppNotification.create(
                 command.userId(),
                 command.type(),
@@ -49,6 +44,12 @@ public class CreateInAppNotificationUseCase implements UseCase<CreateNotificatio
 
         InAppNotification saved = notificationRepository.save(notification);
         log.info("Persisted in-app notification {} for user {} (type={})", saved.getId(), saved.getUserId(), saved.getType());
+
+        if (!preferences.isCategoryEnabled(command.type())) {
+            log.debug("Push and realtime delivery for notification {} (type={}) suppressed by user {} preferences",
+                    saved.getId(), command.type(), command.userId());
+            return Optional.of(NotificationResult.fromDomain(saved));
+        }
 
         // Dispatch push notification safely
         Map<String, String> pushData = new HashMap<>();

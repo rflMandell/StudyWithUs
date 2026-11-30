@@ -1,12 +1,14 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Award, User as UserIcon, Users, ShieldCheck, Settings } from 'lucide-react';
+import { BookOpen, Award, User as UserIcon, Users, ShieldCheck, Settings, Bell } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useNotifications } from '../context/NotificationContext';
 import { isAdminRole } from '../services/adminService';
 import { UserSearchBar } from './UserSearchBar';
 
 export const Navbar: React.FC = () => {
   const { user } = useAuth();
+  const { unreadCount } = useNotifications();
   const location = useLocation();
 
   return (
@@ -19,7 +21,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {user && (
-            <nav style={{ display: 'flex', gap: '1rem' }}>
+            <nav style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
               <Link
                 to="/"
                 style={{
@@ -57,6 +59,46 @@ export const Navbar: React.FC = () => {
               >
                 <UserIcon size={16} />
                 <span>Perfil</span>
+              </Link>
+              <Link
+                to="/notifications"
+                aria-label="Notificações"
+                style={{
+                  fontWeight: 500,
+                  fontSize: '0.925rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  position: 'relative',
+                  color: location.pathname === '/notifications' ? 'var(--primary)' : 'var(--text-muted)',
+                }}
+              >
+                <Bell size={16} />
+                <span>Notificações</span>
+                {unreadCount > 0 && (
+                  <span
+                    data-testid="unread-notifications-badge"
+                    aria-label={`${unreadCount} ${
+                      unreadCount === 1 ? 'notificação não lida' : 'notificações não lidas'
+                    }`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minWidth: '1.25rem',
+                      height: '1.25rem',
+                      padding: '0 0.35rem',
+                      borderRadius: '9999px',
+                      backgroundColor: 'var(--danger)',
+                      color: '#ffffff',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </Link>
               <Link
                 to="/settings"

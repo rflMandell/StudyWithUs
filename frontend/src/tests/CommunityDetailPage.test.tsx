@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CommunityDetailPage } from '../pages/CommunityDetailPage';
 import { communityService } from '../services/communityService';
+import { mediaService } from '../services/mediaService';
 import { checkinService } from '../services/checkinService';
 import { rankingService } from '../services/rankingService';
 import { streakService } from '../services/streakService';
@@ -23,6 +24,16 @@ vi.mock('../services/communityService', () => ({
     joinCommunity: vi.fn(),
     requestJoin: vi.fn(),
     leaveCommunity: vi.fn(),
+    updateCommunity: vi.fn(),
+    uploadCommunityPhoto: vi.fn(),
+    uploadCommunityBanner: vi.fn(),
+  },
+}));
+
+vi.mock('../services/mediaService', () => ({
+  mediaService: {
+    validateImageFile: vi.fn(),
+    uploadImage: vi.fn(),
   },
 }));
 
@@ -304,6 +315,217 @@ describe('CommunityDetailPage', () => {
       expect(screen.getByText('Sua Colocação Atual')).toBeInTheDocument();
       expect(screen.getByText(/Você está no 1º lugar/)).toBeInTheDocument();
       expect(screen.getByText('Tabela Geral de Classificação')).toBeInTheDocument();
+    });
+  });
+
+  it('renders community banner and profile photo when bannerUrl and imageUrl are present', async () => {
+    vi.mocked(communityService.getCommunityDetails).mockResolvedValue({
+      ...mockCommunity,
+      imageUrl: 'https://example.com/community-cover.webp',
+      bannerUrl: 'https://example.com/community-banner.webp',
+    });
+    vi.mocked(communityService.listMembers).mockResolvedValue({
+      content: mockMembers,
+      page: 0,
+      size: 20,
+      totalElements: 2,
+      totalPages: 1,
+      hasNext: false,
+    });
+    vi.mocked(communityService.listJoinRequests).mockResolvedValue({
+      content: mockJoinRequests,
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+    });
+
+    renderDetail();
+
+    await waitFor(() => {
+      const bannerImg = screen.getByAltText('Banner da comunidade Comunidade de Redes') as HTMLImageElement;
+      expect(bannerImg).toBeInTheDocument();
+      expect(bannerImg.src).toBe('https://example.com/community-banner.webp');
+
+      const photoImg = screen.getByAltText('Foto da comunidade Comunidade de Redes') as HTMLImageElement;
+      expect(photoImg).toBeInTheDocument();
+      expect(photoImg.src).toBe('https://example.com/community-cover.webp');
+    });
+  });
+
+  it('shows Configurações tab and quick photo/banner edit buttons only for OWNER', async () => {
+    vi.mocked(communityService.listMembers).mockResolvedValue({
+      content: mockMembers,
+      page: 0,
+      size: 20,
+      totalElements: 2,
+      totalPages: 1,
+      hasNext: false,
+    });
+    vi.mocked(communityService.listJoinRequests).mockResolvedValue({
+      content: mockJoinRequests,
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+    });
+
+    // OWNER sees Configurações and quick edit buttons
+    vi.mocked(communityService.getCommunityDetails).mockResolvedValue({
+      ...mockCommunity,
+      currentUserRole: 'OWNER',
+    });
+    const { unmount } = renderDetail();
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /Configurações/i }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('button', { name: 'Alterar foto da comunidade' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Alterar banner' })).toBeInTheDocument();
+    });
+    unmount();
+
+    // ADMIN, MEMBER, and non-member do NOT see Configurações or quick edit buttons
+    for (const role of ['ADMIN', 'MEMBER', null] as const) {
+      vi.mocked(communityService.getCommunityDetails).mockResolvedValue({
+        ...mockCommunity,
+        currentUserRole: role,
+      });
+
+      const view = renderDetail();
+
+      await waitFor(() => {
+        expect(screen.getByText('Comunidade de Redes')).toBeInTheDocument();
+      });
+
+      expect(screen.queryByRole('button', { name: /Configurações/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Alterar foto da comunidade' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Alterar banner' })).not.toBeInTheDocument();
+
+      view.unmount();
+    }
+  });
+
+  it('clicking Configurações renders CommunitySettingsTab', async () => {
+    vi.mocked(communityService.getCommunityDetails).mockResolvedValue(mockCommunity);
+    vi.mocked(communityService.listMembers).mockResolvedValue({
+      content: mockMembers,
+      page: 0,
+      size: 20,
+      totalElements: 2,
+      totalPages: 1,
+      hasNext: false,
+    });
+    vi.mocked(communityService.listJoinRequests).mockResolvedValue({
+      content: mockJoinRequests,
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+    });
+
+    renderDetail();
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /Configurações/i }).length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Configurações/i })[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText('Configurações da Comunidade')).toBeInTheDocument();
+      expect(screen.getByLabelText('Nome *')).toHaveValue('Comunidade de Redes');
+      expect(screen.getByRole('button', { name: /Salvar alterações/i })).toBeInTheDocument();
+    });
+  });
+
+  it('uploads quick photo and quick banner in header for OWNER', async () => {
+    vi.mocked(communityService.getCommunityDetails).mockResolvedValue(mockCommunity);
+    vi.mocked(communityService.listMembers).mockResolvedValue({
+      content: mockMembers,
+      page: 0,
+      size: 20,
+      totalElements: 2,
+      totalPages: 1,
+      hasNext: false,
+    });
+    vi.mocked(communityService.listJoinRequests).mockResolvedValue({
+      content: mockJoinRequests,
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+    });
+
+    const photoFile = new File(['photo'], 'photo.png', { type: 'image/png' });
+    const bannerFile = new File(['banner'], 'banner.png', { type: 'image/png' });
+
+    vi.mocked(mediaService.uploadImage)
+      .mockResolvedValueOnce({
+        id: 'media-photo-1',
+        ownerId: 'owner-id',
+        purpose: 'COMMUNITY_COVER',
+        status: 'CONFIRMED',
+        storageKey: 'uploads/photo.webp',
+        url: 'https://example.com/new-photo.webp',
+      })
+      .mockResolvedValueOnce({
+        id: 'media-banner-1',
+        ownerId: 'owner-id',
+        purpose: 'COMMUNITY_BANNER',
+        status: 'CONFIRMED',
+        storageKey: 'uploads/banner.webp',
+        url: 'https://example.com/new-banner.webp',
+      });
+
+    vi.mocked(communityService.uploadCommunityPhoto).mockResolvedValue({
+      ...mockCommunity,
+      imageUrl: 'https://example.com/new-photo.webp',
+    });
+    vi.mocked(communityService.uploadCommunityBanner).mockResolvedValue({
+      ...mockCommunity,
+      imageUrl: 'https://example.com/new-photo.webp',
+      bannerUrl: 'https://example.com/new-banner.webp',
+    });
+
+    renderDetail();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Selecionar foto da comunidade')).toBeInTheDocument();
+      expect(screen.getByLabelText('Selecionar banner da comunidade')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Selecionar foto da comunidade'), {
+      target: { files: [photoFile] },
+    });
+
+    await waitFor(() => {
+      expect(mediaService.validateImageFile).toHaveBeenCalledWith(photoFile);
+      expect(mediaService.uploadImage).toHaveBeenCalledWith(photoFile, 'COMMUNITY_COVER', 'comm-10');
+      expect(communityService.uploadCommunityPhoto).toHaveBeenCalledWith('comm-10', 'media-photo-1');
+      expect(screen.getByRole('status')).toHaveTextContent('Foto da comunidade atualizada com sucesso!');
+      expect(screen.getByAltText('Foto da comunidade Comunidade de Redes')).toHaveAttribute(
+        'src',
+        'https://example.com/new-photo.webp'
+      );
+    });
+
+    fireEvent.change(screen.getByLabelText('Selecionar banner da comunidade'), {
+      target: { files: [bannerFile] },
+    });
+
+    await waitFor(() => {
+      expect(mediaService.validateImageFile).toHaveBeenCalledWith(bannerFile);
+      expect(mediaService.uploadImage).toHaveBeenCalledWith(bannerFile, 'COMMUNITY_BANNER', 'comm-10');
+      expect(communityService.uploadCommunityBanner).toHaveBeenCalledWith('comm-10', 'media-banner-1');
+      expect(screen.getByRole('status')).toHaveTextContent('Banner da comunidade atualizado com sucesso!');
+      expect(screen.getByAltText('Banner da comunidade Comunidade de Redes')).toHaveAttribute(
+        'src',
+        'https://example.com/new-banner.webp'
+      );
     });
   });
 });

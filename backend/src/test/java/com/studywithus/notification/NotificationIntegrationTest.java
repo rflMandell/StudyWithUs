@@ -196,6 +196,7 @@ class NotificationIntegrationTest {
                 .andExpect(jsonPath("$.content[0].read").value(false))
                 .andExpect(jsonPath("$.content[0].referenceType").value("CHECKIN"))
                 .andExpect(jsonPath("$.content[0].referenceId").value(checkinId.toString()))
+                .andExpect(jsonPath("$.content[0].checkinId").value(checkinId.toString()))
                 .andReturn();
 
         JsonNode json = objectMapper.readTree(res.getResponse().getContentAsString());
@@ -217,6 +218,7 @@ class NotificationIntegrationTest {
                         .header("Authorization", "Bearer " + tokenUserA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(commentNotificationId.toString()))
+                .andExpect(jsonPath("$.checkinId").value(checkinId.toString()))
                 .andExpect(jsonPath("$.read").value(true))
                 .andExpect(jsonPath("$.readAt").isNotEmpty());
 
@@ -245,7 +247,7 @@ class NotificationIntegrationTest {
 
     @Test
     @Order(6)
-    @DisplayName("Preferências: Usuário desativa notificações de comentários e novas notificações são suprimidas")
+    @DisplayName("Preferências: Usuário desativa notificações de comentários mas notificação in-app ainda é persistida")
     void step5_preferencesDisableCommentNotifications() throws Exception {
         MvcResult initialRes = mockMvc.perform(get("/api/v1/notifications")
                         .header("Authorization", "Bearer " + tokenUserA))
@@ -271,24 +273,105 @@ class NotificationIntegrationTest {
                 .andExpect(jsonPath("$.commentsEnabled").value(false));
 
         // User B comments again
-        CreateCommentRequest commentReq = new CreateCommentRequest("Outro comentário que deve ser suprimido!");
+        CreateCommentRequest commentReq = new CreateCommentRequest("Outro comentário que deve ser persistido in-app!");
         mockMvc.perform(post("/api/v1/checkins/" + checkinId + "/comments")
                         .header("Authorization", "Bearer " + tokenUserB)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(commentReq)))
                 .andExpect(status().isCreated());
 
-        // Total notifications for User A did not increase
+        // Total notifications for User A increased by 1 (in-app is always persisted)
         mockMvc.perform(get("/api/v1/notifications")
                         .header("Authorization", "Bearer " + tokenUserA))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(initialTotal));
+                .andExpect(jsonPath("$.totalElements").value(initialTotal + 1))
+                .andExpect(jsonPath("$.content[0].type").value("NEW_COMMENT"))
+                .andExpect(jsonPath("$.content[0].checkinId").value(checkinId.toString()));
     }
 
     @Test
     @Order(7)
+    @DisplayName("Navegação: NEW_COMMENT, COMMENT_REPLY, CHECKIN_LIKED e COMMENT_LIKED incluem checkinId")
+    void step6_notificationsIncludeCheckinIdForAllPostInteractions() throws Exception {
+        // User B likes User A's checkin -> CHECKIN_LIKED
+        mockMvc.perform(post("/api/v1/checkins/" + checkinId + "/like")
+                        .header("Authorization", "Bearer " + tokenUserB))
+                .andExpect(status().isOk());
+
+        // User A creates a comment on the checkin
+        MvcResult commentByARes = mockMvc.perform(post("/api/v1/checkins/" + checkinId + "/comments")
+                        .header("Authorization", "Bearer " + tokenUserA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCommentRequest("Comentário do autor"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID commentByAId = UUID.fromString(
+                objectMapper.readTree(commentByARes.getResponse().getContentAsString()).get("id").asText()
+        );
+
+        // User B replies to User A's comment -> COMMENT_REPLY (referenceType = COMMENT)
+        mockMvc.perform(post("/api/v1/checkins/" + checkinId + "/comments")
+                        .header("Authorization", "Bearer " + tokenUserB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCommentRequest("Resposta ao autor", commentByAId))))
+                .andExpect(status().isCreated());
+
+        // User B likes User A's comment -> COMMENT_LIKED (referenceType = COMMENT)
+        mockMvc.perform(post("/api/v1/comments/" + commentByAId + "/like")
+                        .header("Authorization", "Bearer " + tokenUserB))
+                .andExpect(status().isOk());
+
+        MvcResult listRes = mockMvc.perform(get("/api/v1/notifications?size=50")
+                        .header("Authorization", "Bearer " + tokenUserA))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode content = objectMapper.readTree(listRes.getResponse().getContentAsString()).get("content");
+        boolean foundNewComment = false;
+        boolean foundCommentReply = false;
+        boolean foundCheckinLiked = false;
+        boolean foundCommentLiked = false;
+        UUID commentLikedNotifId = null;
+
+        for (JsonNode item : content) {
+            String type = item.get("type").asText();
+            if ("NEW_COMMENT".equals(type)) {
+                assertThat(item.get("checkinId").asText()).isEqualTo(checkinId.toString());
+                foundNewComment = true;
+            } else if ("COMMENT_REPLY".equals(type)) {
+                assertThat(item.get("referenceType").asText()).isEqualTo("COMMENT");
+                assertThat(item.get("checkinId").asText()).isEqualTo(checkinId.toString());
+                foundCommentReply = true;
+            } else if ("CHECKIN_LIKED".equals(type)) {
+                assertThat(item.get("referenceType").asText()).isEqualTo("CHECKIN");
+                assertThat(item.get("checkinId").asText()).isEqualTo(checkinId.toString());
+                foundCheckinLiked = true;
+            } else if ("COMMENT_LIKED".equals(type)) {
+                assertThat(item.get("referenceType").asText()).isEqualTo("COMMENT");
+                assertThat(item.get("checkinId").asText()).isEqualTo(checkinId.toString());
+                foundCommentLiked = true;
+                commentLikedNotifId = UUID.fromString(item.get("id").asText());
+            }
+        }
+
+        assertThat(foundNewComment).isTrue();
+        assertThat(foundCommentReply).isTrue();
+        assertThat(foundCheckinLiked).isTrue();
+        assertThat(foundCommentLiked).isTrue();
+        assertThat(commentLikedNotifId).isNotNull();
+
+        // Mark COMMENT-referenced notification as read and verify checkinId is resolved
+        mockMvc.perform(patch("/api/v1/notifications/" + commentLikedNotifId + "/read")
+                        .header("Authorization", "Bearer " + tokenUserA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checkinId").value(checkinId.toString()))
+                .andExpect(jsonPath("$.read").value(true));
+    }
+
+    @Test
+    @Order(8)
     @DisplayName("Bulk: Marcar todas as notificações como lidas")
-    void step6_markAllAsRead() throws Exception {
+    void step7_markAllAsRead() throws Exception {
         mockMvc.perform(post("/api/v1/notifications/read-all")
                         .header("Authorization", "Bearer " + tokenUserA))
                 .andExpect(status().isNoContent());

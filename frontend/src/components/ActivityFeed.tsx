@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Newspaper, Users, Clock, Award, Image, RefreshCw, ChevronDown, Plus, ArrowUp } from 'lucide-react';
 import { FeedItem, FeedResponse } from '../types/feed';
 import { Community } from '../types/community';
@@ -24,6 +24,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
   onPostCreated,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
 }) => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [myCommunities, setMyCommunities] = useState<Community[]>([]);
   const [activeFeed, setActiveFeed] = useState<'for-you' | string>('for-you');
@@ -350,12 +351,15 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
           {items.map((item) => (
             <div
               key={item.id}
+              data-testid={`feed-post-${item.id}`}
+              onClick={() => navigate(`/posts/${item.id}`)}
               style={{
                 border: '1px solid var(--border)',
                 borderRadius: '8px',
                 padding: '1rem',
                 backgroundColor: 'var(--bg-card)',
                 boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                cursor: 'pointer',
               }}
             >
               {/* Header: Author + Community */}
@@ -399,6 +403,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                       <Link
                         to={`/profile/${item.userId}`}
+                        onClick={(e) => e.stopPropagation()}
                         style={{
                           fontWeight: 600,
                           fontSize: '0.95rem',
@@ -430,6 +435,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                       {item.authorUsername && (
                         <Link
                           to={`/profile/${item.userId}`}
+                          onClick={(e) => e.stopPropagation()}
                           style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textDecoration: 'none' }}
                         >
                           @{item.authorUsername}
@@ -441,6 +447,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                         <>
                           <Link
                             to={`/communities/${item.communityId}`}
+                            onClick={(e) => e.stopPropagation()}
                             style={{
                               fontSize: '0.75rem',
                               fontWeight: 500,
@@ -460,18 +467,33 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                           <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>•</span>
                         </>
                       )}
-                      <span
+                      <Link
+                        to={`/posts/${item.id}`}
+                        title="Abrir publicação"
                         style={{
                           fontSize: '0.75rem',
                           color: 'var(--text-muted)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.25rem',
+                          textDecoration: 'none',
                         }}
                       >
                         <Clock size={11} />
                         {new Date(item.createdAt).toLocaleString()}
-                      </span>
+                      </Link>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>•</span>
+                      <Link
+                        to={`/posts/${item.id}`}
+                        style={{
+                          fontSize: '0.75rem',
+                          color: 'var(--primary)',
+                          fontWeight: 500,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Ver post
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -552,14 +574,16 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                 )
               )}
 
-              <CommentSection
-                checkinId={item.id}
-                initialCommentsCount={item.commentsCount || 0}
-                initialLikesCount={item.likesCount || 0}
-                initialLikedByCurrentUser={Boolean(item.likedByCurrentUser)}
-                isMember={true}
-                currentUserId={user?.id}
-              />
+              <div onClick={(e) => e.stopPropagation()}>
+                <CommentSection
+                  checkinId={item.id}
+                  initialCommentsCount={item.commentsCount || 0}
+                  initialLikesCount={item.likesCount || 0}
+                  initialLikedByCurrentUser={Boolean(item.likedByCurrentUser)}
+                  isMember={true}
+                  currentUserId={user?.id}
+                />
+              </div>
             </div>
           ))}
 

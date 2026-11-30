@@ -1,5 +1,6 @@
 package com.studywithus.media.application;
 
+import com.studywithus.community.domain.Community;
 import com.studywithus.community.domain.CommunityMember;
 import com.studywithus.community.domain.CommunityMemberRepository;
 import com.studywithus.community.domain.CommunityRepository;
@@ -47,16 +48,19 @@ public class RequestUploadUrlUseCase implements UseCase<RequestUploadUrlCommand,
         MediaValidationService.validateDeclaredContentType(command.contentType(), ext);
         MediaValidationService.validateSize(command.sizeBytes(), maxFileSizeBytes);
 
-        if (command.purpose() == MediaPurpose.COMMUNITY_COVER && command.targetId() != null) {
+        boolean isCommunityImage = command.purpose() == MediaPurpose.COMMUNITY_COVER
+                || command.purpose() == MediaPurpose.COMMUNITY_BANNER;
+        if (isCommunityImage && command.targetId() != null) {
             communityRepository.findById(command.targetId())
+                    .filter(Community::isActive)
                     .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "COMMUNITY_NOT_FOUND", "Community not found"));
 
             CommunityMember member = communityMemberRepository.findByCommunityIdAndUserId(command.targetId(), command.userId())
                     .filter(CommunityMember::isActive)
-                    .orElseThrow(() -> new DomainException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only community admins or owners can upload a community cover"));
+                    .orElseThrow(() -> new DomainException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only community owners can upload community images"));
 
-            if (!member.isAdmin()) {
-                throw new DomainException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only community admins or owners can upload a community cover");
+            if (!member.isOwner()) {
+                throw new DomainException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Only community owners can upload community images");
             }
         }
 

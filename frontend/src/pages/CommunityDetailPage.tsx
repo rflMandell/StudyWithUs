@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -15,15 +15,19 @@ import {
   BookOpen,
   Trophy,
   Flame,
+  Camera,
+  Clock,
 } from 'lucide-react';
 import { Community, CommunityJoinRequest, CommunityMember, CommunityRole } from '../types/community';
 import { CommunityStreak } from '../types/streak';
 import { communityService } from '../services/communityService';
+import { mediaService } from '../services/mediaService';
 import { streakService } from '../services/streakService';
 import { Navbar } from '../components/Navbar';
 import { AlertError } from '../components/AlertError';
 import { CheckinFeed } from '../components/CheckinFeed';
 import { RankingView } from '../components/RankingView';
+import { CommunitySettingsTab } from '../components/CommunitySettingsTab';
 import { useAuth } from '../hooks/useAuth';
 
 export const CommunityDetailPage: React.FC = () => {
@@ -35,11 +39,17 @@ export const CommunityDetailPage: React.FC = () => {
   const [joinRequests, setJoinRequests] = useState<CommunityJoinRequest[]>([]);
   const [communityStreak, setCommunityStreak] = useState<CommunityStreak | null>(null);
   const [hasPendingRequest, setHasPendingRequest] = useState(false);
-  const [activeTab, setActiveTab] = useState<'feed' | 'ranking' | 'members' | 'requests'>('feed');
+  const [activeTab, setActiveTab] = useState<'feed' | 'ranking' | 'members' | 'requests' | 'settings'>('feed');
 
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [isUploadingBanner, setIsUploadingBanner] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = community?.currentUserRole === 'OWNER';
   const isAdmin = community?.currentUserRole === 'ADMIN' || isOwner;
@@ -191,6 +201,58 @@ export const CommunityDetailPage: React.FC = () => {
     }
   };
 
+  const handleQuickBannerChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !community) return;
+
+    setError(null);
+    setStatusMessage(null);
+    setIsUploadingBanner(true);
+    try {
+      mediaService.validateImageFile(file);
+      const uploaded = await mediaService.uploadImage(file, 'COMMUNITY_BANNER', community.id);
+      const updated = await communityService.uploadCommunityBanner(community.id, uploaded.id);
+      setCommunity(updated);
+      setStatusMessage('Banner da comunidade atualizado com sucesso!');
+    } catch (err: any) {
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.code ||
+        err.message ||
+        'Erro ao atualizar banner da comunidade.';
+      setError(msg);
+    } finally {
+      setIsUploadingBanner(false);
+    }
+  };
+
+  const handleQuickPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !community) return;
+
+    setError(null);
+    setStatusMessage(null);
+    setIsUploadingPhoto(true);
+    try {
+      mediaService.validateImageFile(file);
+      const uploaded = await mediaService.uploadImage(file, 'COMMUNITY_COVER', community.id);
+      const updated = await communityService.uploadCommunityPhoto(community.id, uploaded.id);
+      setCommunity(updated);
+      setStatusMessage('Foto da comunidade atualizada com sucesso!');
+    } catch (err: any) {
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.code ||
+        err.message ||
+        'Erro ao atualizar foto da comunidade.';
+      setError(msg);
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
   const canManageMember = (targetMember: CommunityMember) => {
     if (!isAdmin) return false;
     if (targetMember.userId === user?.id) return false;
@@ -213,110 +275,266 @@ export const CommunityDetailPage: React.FC = () => {
 
         <AlertError message={error} />
 
+        {statusMessage && (
+          <div
+            role="status"
+            style={{
+              backgroundColor: 'var(--success-light)',
+              color: 'var(--success)',
+              border: '1px solid var(--success)',
+              padding: '0.85rem 1rem',
+              borderRadius: '6px',
+              fontSize: '0.875rem',
+              fontWeight: 500,
+              marginBottom: '1.25rem',
+            }}
+          >
+            {statusMessage}
+          </div>
+        )}
+
         {isLoading ? (
           <p style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '3rem 0' }}>Carregando detalhes...</p>
         ) : community ? (
           <div>
-            <div className="card" style={{ marginBottom: '2rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                    <span
-                      className="user-badge"
+            <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '2rem' }}>
+              {/* Top Banner */}
+              <div
+                style={{
+                  height: '180px',
+                  position: 'relative',
+                  background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, #312e81 100%)',
+                }}
+              >
+                {community.bannerUrl && (
+                  <img
+                    src={community.bannerUrl}
+                    alt={`Banner da comunidade ${community.name}`}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                )}
+
+                {isOwner && (
+                  <>
+                    <input
+                      ref={bannerInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleQuickBannerChange}
+                      style={{ display: 'none' }}
+                      aria-label="Selecionar banner da comunidade"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => bannerInputRef.current?.click()}
+                      disabled={isUploadingBanner}
+                      className="btn btn-secondary"
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.3rem',
-                        backgroundColor: community.visibility === 'PUBLIC' ? '#ecfdf5' : '#fef3c7',
-                        color: community.visibility === 'PUBLIC' ? '#065f46' : '#92400e',
+                        position: 'absolute',
+                        bottom: '0.75rem',
+                        right: '0.75rem',
+                        width: 'auto',
+                        padding: '0.45rem 0.85rem',
+                        fontSize: '0.825rem',
+                        gap: '0.4rem',
+                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
                       }}
                     >
-                      {community.visibility === 'PUBLIC' ? <Globe size={12} /> : <Lock size={12} />}
-                      {community.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
-                    </span>
+                      <Camera size={14} />
+                      <span>{isUploadingBanner ? 'Enviando...' : 'Alterar banner'}</span>
+                    </button>
+                  </>
+                )}
+              </div>
 
-                    <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      Fuso: {community.timezone}
-                    </span>
-
-                    {isMember && communityStreak && (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          backgroundColor: '#fff7ed',
-                          color: '#c2410c',
-                          padding: '0.2rem 0.6rem',
-                          borderRadius: '9999px',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          border: '1px solid #fed7aa',
-                        }}
-                      >
-                        <Flame size={14} color="#ea580c" />
-                        <span>{communityStreak.currentStreak} {communityStreak.currentStreak === 1 ? 'dia de sequência' : 'dias de sequência'}</span>
-                        {communityStreak.longestStreak > 0 && (
-                          <span style={{ color: '#9a3412', fontWeight: 500, fontSize: '0.75rem' }}>
-                            (Recorde: {communityStreak.longestStreak})
-                          </span>
-                        )}
-                      </span>
+              {/* Header Content */}
+              <div style={{ padding: '0 1.5rem 1.5rem' }}>
+                <div
+                  style={{
+                    width: '84px',
+                    height: '84px',
+                    marginTop: '-42px',
+                    marginBottom: '0.9rem',
+                    borderRadius: '16px',
+                    border: '4px solid var(--bg-card)',
+                    position: 'relative',
+                    backgroundColor: 'var(--primary-light)',
+                    color: 'var(--primary)',
+                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      borderRadius: '12px',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {community.imageUrl ? (
+                      <img
+                        src={community.imageUrl}
+                        alt={`Foto da comunidade ${community.name}`}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    ) : (
+                      <Users size={34} />
                     )}
                   </div>
 
-                  <h1 style={{ fontSize: '1.85rem', fontWeight: 700 }}>{community.name}</h1>
-                  <p style={{ color: 'var(--text-muted)', marginTop: '0.4rem', maxWidth: '700px' }}>
-                    {community.description || 'Sem descrição.'}
-                  </p>
+                  {isOwner && (
+                    <>
+                      <input
+                        ref={photoInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleQuickPhotoChange}
+                        style={{ display: 'none' }}
+                        aria-label="Selecionar foto da comunidade"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Alterar foto da comunidade"
+                        title="Alterar foto da comunidade"
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={isUploadingPhoto}
+                        style={{
+                          position: 'absolute',
+                          bottom: '-6px',
+                          right: '-6px',
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--primary)',
+                          color: '#ffffff',
+                          border: '2px solid var(--bg-card)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: isUploadingPhoto ? 'wait' : 'pointer',
+                        }}
+                      >
+                        <Camera size={14} />
+                      </button>
+                    </>
+                  )}
                 </div>
 
-                <div>
-                  {!community.currentUserRole ? (
-                    community.visibility === 'PUBLIC' ? (
-                      <button
-                        onClick={handleJoin}
-                        disabled={actionLoading}
-                        className="btn btn-primary"
-                        style={{ width: 'auto', gap: '0.4rem' }}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                      <span
+                        className="user-badge"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.3rem',
+                          backgroundColor: community.visibility === 'PUBLIC' ? '#ecfdf5' : '#fef3c7',
+                          color: community.visibility === 'PUBLIC' ? '#065f46' : '#92400e',
+                        }}
                       >
-                        <UserPlus size={18} />
-                        <span>{actionLoading ? 'Entrando...' : 'Participar da Comunidade'}</span>
-                      </button>
-                    ) : hasPendingRequest ? (
-                      <span className="user-badge" style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.5rem 0.8rem', fontSize: '0.9rem' }}>
-                        Solicitação Enviada (Pendente)
-                      </span>
-                    ) : (
-                      <button
-                        onClick={handleRequestJoin}
-                        disabled={actionLoading}
-                        className="btn btn-primary"
-                        style={{ width: 'auto', gap: '0.4rem', backgroundColor: '#d97706' }}
-                      >
-                        <Lock size={18} />
-                        <span>{actionLoading ? 'Solicitando...' : 'Solicitar Entrada'}</span>
-                      </button>
-                    )
-                  ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <span className="user-badge" style={{ backgroundColor: '#ecfdf5', color: '#065f46', fontSize: '0.9rem', padding: '0.4rem 0.8rem' }}>
-                        Papel: {community.currentUserRole}
+                        {community.visibility === 'PUBLIC' ? <Globe size={12} /> : <Lock size={12} />}
+                        {community.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
                       </span>
 
-                      {community.currentUserRole !== 'OWNER' && (
-                        <button
-                          onClick={handleLeave}
-                          disabled={actionLoading}
-                          className="btn btn-secondary"
-                          style={{ width: 'auto', gap: '0.3rem', color: '#dc2626' }}
+                      <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                        Fuso: {community.timezone}
+                      </span>
+
+                      {isMember && communityStreak && (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            backgroundColor: '#fff7ed',
+                            color: '#c2410c',
+                            padding: '0.2rem 0.6rem',
+                            borderRadius: '9999px',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            border: '1px solid #fed7aa',
+                          }}
                         >
-                          <LogOut size={16} />
-                          <span>Sair</span>
-                        </button>
+                          <Flame size={14} color="#ea580c" />
+                          <span>{communityStreak.currentStreak} {communityStreak.currentStreak === 1 ? 'dia de sequência' : 'dias de sequência'}</span>
+                          {communityStreak.longestStreak > 0 && (
+                            <span style={{ color: '#9a3412', fontWeight: 500, fontSize: '0.75rem' }}>
+                              (Recorde: {communityStreak.longestStreak})
+                            </span>
+                          )}
+                        </span>
                       )}
                     </div>
-                  )}
+
+                    <h1 style={{ fontSize: '1.85rem', fontWeight: 700 }}>{community.name}</h1>
+                    <p style={{ color: 'var(--text-muted)', marginTop: '0.4rem', maxWidth: '700px' }}>
+                      {community.description || 'Sem descrição.'}
+                    </p>
+                  </div>
+
+                  <div>
+                    {!community.currentUserRole ? (
+                      community.visibility === 'PUBLIC' ? (
+                        <button
+                          onClick={handleJoin}
+                          disabled={actionLoading}
+                          className="btn btn-primary"
+                          style={{ width: 'auto', gap: '0.4rem' }}
+                        >
+                          <UserPlus size={18} />
+                          <span>{actionLoading ? 'Entrando...' : 'Participar da Comunidade'}</span>
+                        </button>
+                      ) : hasPendingRequest ? (
+                        <span className="user-badge" style={{ backgroundColor: '#fef3c7', color: '#92400e', padding: '0.5rem 0.8rem', fontSize: '0.9rem' }}>
+                          Solicitação Enviada (Pendente)
+                        </span>
+                      ) : (
+                        <button
+                          onClick={handleRequestJoin}
+                          disabled={actionLoading}
+                          className="btn btn-primary"
+                          style={{ width: 'auto', gap: '0.4rem', backgroundColor: '#d97706' }}
+                        >
+                          <Lock size={18} />
+                          <span>{actionLoading ? 'Solicitando...' : 'Solicitar Entrada'}</span>
+                        </button>
+                      )
+                    ) : (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <span className="user-badge" style={{ backgroundColor: '#ecfdf5', color: '#065f46', fontSize: '0.9rem', padding: '0.4rem 0.8rem' }}>
+                          Papel: {community.currentUserRole}
+                        </span>
+
+                        {isOwner && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('settings')}
+                            className="btn btn-secondary"
+                            style={{ width: 'auto', gap: '0.35rem' }}
+                          >
+                            <Settings size={16} />
+                            <span>Configurações</span>
+                          </button>
+                        )}
+
+                        {community.currentUserRole !== 'OWNER' && (
+                          <button
+                            onClick={handleLeave}
+                            disabled={actionLoading}
+                            className="btn btn-secondary"
+                            style={{ width: 'auto', gap: '0.3rem', color: '#dc2626' }}
+                          >
+                            <LogOut size={16} />
+                            <span>Sair</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -387,8 +605,27 @@ export const CommunityDetailPage: React.FC = () => {
                     fontWeight: 600,
                   }}
                 >
-                  <Settings size={16} style={{ marginRight: '0.4rem', verticalAlign: 'middle' }} />
+                  <Clock size={16} style={{ marginRight: '0.4rem', verticalAlign: 'middle' }} />
                   Solicitações Pendentes ({joinRequests.length})
+                </button>
+              )}
+
+              {isOwner && (
+                <button
+                  onClick={() => setActiveTab('settings')}
+                  className="btn"
+                  style={{
+                    width: 'auto',
+                    backgroundColor: activeTab === 'settings' ? 'var(--primary)' : 'transparent',
+                    color: activeTab === 'settings' ? '#fff' : 'var(--text-muted)',
+                    border: 'none',
+                    padding: '0.5rem 1rem',
+                    fontSize: '0.9rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  <Settings size={16} style={{ marginRight: '0.4rem', verticalAlign: 'middle' }} />
+                  Configurações
                 </button>
               )}
             </div>
@@ -549,6 +786,12 @@ export const CommunityDetailPage: React.FC = () => {
                   </div>
                 )}
               </div>
+            )}
+            {activeTab === 'settings' && isOwner && (
+              <CommunitySettingsTab
+                community={community}
+                onUpdated={(updated) => setCommunity(updated)}
+              />
             )}
           </div>
         ) : null}

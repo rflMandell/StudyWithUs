@@ -13,6 +13,7 @@ public record NotificationResponse(
         String body,
         String referenceType,
         UUID referenceId,
+        UUID checkinId,
         boolean read,
         Instant readAt,
         Instant createdAt
@@ -25,6 +26,7 @@ public record NotificationResponse(
                 result.body(),
                 result.referenceType(),
                 result.referenceId(),
+                result.checkinId(),
                 result.read(),
                 result.readAt(),
                 result.createdAt()

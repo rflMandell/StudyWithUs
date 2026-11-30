@@ -19,6 +19,7 @@ public class Community {
     private String name;
     private String description;
     private String imageUrl;
+    private String bannerUrl;
     private CommunityVisibility visibility;
     private UUID ownerId;
     private String rankingType;

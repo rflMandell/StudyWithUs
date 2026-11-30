@@ -14,11 +14,19 @@ public record NotificationResult(
         String body,
         String referenceType,
         UUID referenceId,
+        UUID checkinId,
         boolean read,
         Instant readAt,
         Instant createdAt
 ) {
     public static NotificationResult fromDomain(InAppNotification notification) {
+        UUID checkinId = "CHECKIN".equals(notification.getReferenceType())
+                ? notification.getReferenceId()
+                : null;
+        return fromDomain(notification, checkinId);
+    }
+
+    public static NotificationResult fromDomain(InAppNotification notification, UUID checkinId) {
         return new NotificationResult(
                 notification.getId(),
                 notification.getUserId(),
@@ -27,6 +35,7 @@ public record NotificationResult(
                 notification.getBody(),
                 notification.getReferenceType(),
                 notification.getReferenceId(),
+                checkinId,
                 notification.isRead(),
                 notification.getReadAt(),
                 notification.getCreatedAt()

@@ -7,7 +7,8 @@ export interface Community {
   id: string;
   name: string;
   description?: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
+  bannerUrl?: string | null;
   visibility: CommunityVisibility;
   ownerId: string;
   rankingType: string;
@@ -44,6 +45,16 @@ export interface CreateCommunityData {
   imageUrl?: string;
   visibility: CommunityVisibility;
   timezone?: string;
+}
+
+export interface UpdateCommunityData {
+  name?: string;
+  description?: string;
+  visibility?: CommunityVisibility;
+  timezone?: string;
+  rankingType?: string;
+  removeImage?: boolean;
+  removeBanner?: boolean;
 }
 
 export interface PagedResponse<T> {

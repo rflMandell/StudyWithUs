@@ -12,6 +12,7 @@ import com.studywithus.media.domain.MediaPurpose;
 import com.studywithus.media.presentation.MediaAssetResponse;
 import com.studywithus.media.presentation.RequestUploadUrlRequest;
 import com.studywithus.media.presentation.UploadUrlResponse;
+import com.studywithus.social.presentation.CreateCommentRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -223,28 +224,87 @@ class CheckinIntegrationTest {
 
     @Test
     @Order(5)
-    @DisplayName("Get checkin details by ID returns 200 OK")
+    @DisplayName("Get checkin details by ID returns 200 OK with enriched author, counts, and community mini-profile")
     void step5_getCheckinDetails() throws Exception {
+        // Add a comment and a like on the checkin to verify accurate counts
+        mockMvc.perform(post("/api/v1/checkins/" + createdCheckinId + "/comments")
+                        .header("Authorization", "Bearer " + authorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCommentRequest("Primeiro comentário no check-in"))))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/checkins/" + createdCheckinId + "/like")
+                        .header("Authorization", "Bearer " + authorToken))
+                .andExpect(status().isOk());
+
         mockMvc.perform(get("/api/v1/checkins/" + createdCheckinId)
                         .header("Authorization", "Bearer " + authorToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(createdCheckinId.toString()))
-                .andExpect(jsonPath("$.caption").value("Capítulo 4 - Entropia finalizado com 10 exercícios"));
+                .andExpect(jsonPath("$.caption").value("Capítulo 4 - Entropia finalizado com 10 exercícios"))
+                .andExpect(jsonPath("$.commentsCount").value(1))
+                .andExpect(jsonPath("$.likesCount").value(1))
+                .andExpect(jsonPath("$.likedByCurrentUser").value(true))
+                .andExpect(jsonPath("$.authorName").value("Author Student"))
+                .andExpect(jsonPath("$.authorUsername").value("checkin_author"))
+                .andExpect(jsonPath("$.authorLevel").isNumber())
+                .andExpect(jsonPath("$.authorTitle").isNotEmpty())
+                .andExpect(jsonPath("$.authorAvatarBorder").isNotEmpty())
+                .andExpect(jsonPath("$.communityName").value("Grupo de Termodinâmica"))
+                .andExpect(jsonPath("$.communityDescription").value("Resoluções e checkins diários"))
+                .andExpect(jsonPath("$.communityVisibility").value("PUBLIC"))
+                .andExpect(jsonPath("$.communityMembersCount").value(1));
     }
 
     @Test
     @Order(6)
-    @DisplayName("List community checkins includes the newly created checkin")
+    @DisplayName("Standalone checkin details returns author info and null community mini-profile fields")
+    void step5b_getStandaloneCheckinDetailsHasNullCommunityFields() throws Exception {
+        CreateCheckinRequest standaloneReq = new CreateCheckinRequest(
+                null,
+                "Estudo solo sem comunidade",
+                List.of()
+        );
+        MvcResult createRes = mockMvc.perform(post("/api/v1/checkins")
+                        .header("Authorization", "Bearer " + authorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(standaloneReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        CheckinResponse standalone = objectMapper.readValue(createRes.getResponse().getContentAsString(), CheckinResponse.class);
+
+        mockMvc.perform(get("/api/v1/checkins/" + standalone.id())
+                        .header("Authorization", "Bearer " + authorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(standalone.id().toString()))
+                .andExpect(jsonPath("$.commentsCount").value(0))
+                .andExpect(jsonPath("$.likesCount").value(0))
+                .andExpect(jsonPath("$.likedByCurrentUser").value(false))
+                .andExpect(jsonPath("$.authorName").value("Author Student"))
+                .andExpect(jsonPath("$.authorUsername").value("checkin_author"))
+                .andExpect(jsonPath("$.authorLevel").isNumber())
+                .andExpect(jsonPath("$.communityId").doesNotExist())
+                .andExpect(jsonPath("$.communityName").doesNotExist())
+                .andExpect(jsonPath("$.communityDescription").doesNotExist())
+                .andExpect(jsonPath("$.communityImageUrl").doesNotExist())
+                .andExpect(jsonPath("$.communityVisibility").doesNotExist())
+                .andExpect(jsonPath("$.communityMembersCount").doesNotExist());
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("List community checkins includes the newly created checkin with accurate commentsCount")
     void step6_listCommunityCheckins() throws Exception {
         mockMvc.perform(get("/api/v1/communities/" + communityId + "/checkins")
                         .header("Authorization", "Bearer " + authorToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray())
-                .andExpect(jsonPath("$.content[0].id").value(createdCheckinId.toString()));
+                .andExpect(jsonPath("$.content[0].id").value(createdCheckinId.toString()))
+                .andExpect(jsonPath("$.content[0].commentsCount").value(1));
     }
 
     @Test
-    @Order(7)
+    @Order(8)
     @DisplayName("Non-author attempting to delete checkin receives 403 CHECKIN_ACCESS_DENIED")
     void step7_nonAuthorCannotDeleteCheckin() throws Exception {
         mockMvc.perform(delete("/api/v1/checkins/" + createdCheckinId)
@@ -254,7 +314,7 @@ class CheckinIntegrationTest {
     }
 
     @Test
-    @Order(8)
+    @Order(9)
     @DisplayName("Author deletes own checkin (204 No Content)")
     void step8_authorDeletesOwnCheckin() throws Exception {
         mockMvc.perform(delete("/api/v1/checkins/" + createdCheckinId)
@@ -263,7 +323,7 @@ class CheckinIntegrationTest {
     }
 
     @Test
-    @Order(9)
+    @Order(10)
     @DisplayName("Get checkin details after deletion returns 404 CHECKIN_NOT_FOUND")
     void step9_getDeletedCheckinReturns404() throws Exception {
         mockMvc.perform(get("/api/v1/checkins/" + createdCheckinId)

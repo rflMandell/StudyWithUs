@@ -1006,10 +1006,35 @@ export const ProfilePage: React.FC = () => {
                         Post pessoal
                       </span>
                     )}
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                      <Clock size={12} />
-                      {new Date(item.createdAt).toLocaleString()}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <Link
+                        to={`/posts/${item.id}`}
+                        title="Abrir publicação"
+                        style={{
+                          fontSize: '0.75rem',
+                          color: 'var(--text-muted)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        <Clock size={12} />
+                        {new Date(item.createdAt).toLocaleString()}
+                      </Link>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>•</span>
+                      <Link
+                        to={`/posts/${item.id}`}
+                        style={{
+                          fontSize: '0.75rem',
+                          color: 'var(--primary)',
+                          fontWeight: 500,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Ver post
+                      </Link>
+                    </div>
                   </div>
                   {item.caption && (
                     <p style={{ fontSize: '0.95rem', color: 'var(--text-main)', lineHeight: 1.5, whiteSpace: 'pre-line' }}>

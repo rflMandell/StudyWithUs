@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Send, Trash2, Image, BookOpen, Clock, X } from 'lucide-react';
 import { Checkin } from '../types/checkin';
 import { CommunityRole, CommunityMember } from '../types/community';
@@ -298,10 +299,35 @@ export const CheckinFeed: React.FC<CheckinFeedProps> = ({
                       <p style={{ fontWeight: 600, fontSize: '0.95rem' }}>
                         {author ? author.name : `Estudante (${checkin.userId.substring(0, 8)})`}
                       </p>
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                        <Clock size={12} />
-                        {new Date(checkin.createdAt).toLocaleString()}
-                      </p>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <Link
+                          to={`/posts/${checkin.id}`}
+                          title="Abrir publicação"
+                          style={{
+                            fontSize: '0.8rem',
+                            color: 'var(--text-muted)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          <Clock size={12} />
+                          {new Date(checkin.createdAt).toLocaleString()}
+                        </Link>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>•</span>
+                        <Link
+                          to={`/posts/${checkin.id}`}
+                          style={{
+                            fontSize: '0.78rem',
+                            color: 'var(--primary)',
+                            fontWeight: 500,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          Ver post
+                        </Link>
+                      </div>
                     </div>
                   </div>
 

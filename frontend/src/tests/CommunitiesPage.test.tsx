@@ -133,4 +133,42 @@ describe('CommunitiesPage', () => {
       expect(communityService.joinCommunity).toHaveBeenCalledWith('comm-1');
     });
   });
+
+  it('renders community profile photo and banner when present and falls back cleanly when absent', async () => {
+    vi.mocked(communityService.listCommunities).mockResolvedValue({
+      content: [
+        {
+          ...mockCommunityList[0],
+          imageUrl: 'https://example.com/fisica-photo.webp',
+          bannerUrl: 'https://example.com/fisica-banner.webp',
+        },
+        {
+          ...mockCommunityList[1],
+          imageUrl: null,
+          bannerUrl: null,
+        },
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 2,
+      totalPages: 1,
+      hasNext: false,
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Grupo de Física 1')).toBeInTheDocument();
+      expect(screen.getByText('Algoritmos Avançados')).toBeInTheDocument();
+    });
+
+    const photoImg = screen.getByAltText('Foto de Grupo de Física 1') as HTMLImageElement;
+    expect(photoImg).toHaveAttribute('src', 'https://example.com/fisica-photo.webp');
+
+    const bannerImg = screen.getByAltText('Banner de Grupo de Física 1') as HTMLImageElement;
+    expect(bannerImg).toHaveAttribute('src', 'https://example.com/fisica-banner.webp');
+
+    expect(screen.queryByAltText('Foto de Algoritmos Avançados')).not.toBeInTheDocument();
+    expect(screen.queryByAltText('Banner de Algoritmos Avançados')).not.toBeInTheDocument();
+  });
 });

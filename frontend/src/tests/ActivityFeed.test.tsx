@@ -6,9 +6,26 @@ import { feedService } from '../services/feedService';
 import { communityService } from '../services/communityService';
 import { realtimeService } from '../services/realtimeService';
 import { checkinService } from '../services/checkinService';
+import { commentService } from '../services/commentService';
 import { FeedItem } from '../types/feed';
 import { Community } from '../types/community';
 import { RealtimeNotification } from '../types/realtime';
+
+const mockNavigate = vi.fn();
+
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
+
+vi.mock('../services/commentService', () => ({
+  commentService: {
+    listComments: vi.fn(),
+  },
+}));
 
 vi.mock('../services/feedService', () => ({
   feedService: {
@@ -525,5 +542,55 @@ describe('ActivityFeed', () => {
       );
       expect(onPostCreated).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('navigates to post detail page when clicking the post box, but prioritizes like and comment actions', async () => {
+    vi.mocked(feedService.getFeed).mockResolvedValue({
+      content: [
+        {
+          ...mockFeedItems[0],
+          likesCount: 3,
+          commentsCount: 1,
+          likedByCurrentUser: false,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    });
+    vi.mocked(checkinService.toggleLike).mockResolvedValue({
+      targetId: 'item-1',
+      liked: true,
+      likesCount: 4,
+    });
+    vi.mocked(commentService.listComments).mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 50,
+      totalElements: 0,
+      totalPages: 0,
+      hasNext: false,
+    });
+
+    renderComponent();
+
+    const postCard = await screen.findByTestId('feed-post-item-1');
+
+    // Clicking like should toggle like and NOT navigate to post detail
+    fireEvent.click(screen.getByRole('button', { name: 'Curtir post' }));
+    await waitFor(() => {
+      expect(checkinService.toggleLike).toHaveBeenCalledWith('item-1');
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    // Clicking comment toggle should open comments and NOT navigate to post detail
+    fireEvent.click(screen.getByRole('button', { name: /1 comentário/i }));
+    await waitFor(() => {
+      expect(commentService.listComments).toHaveBeenCalledWith('item-1', 0, 50);
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    // Clicking the post card / caption should navigate to /posts/item-1
+    fireEvent.click(postCard);
+    expect(mockNavigate).toHaveBeenCalledWith('/posts/item-1');
   });
 });

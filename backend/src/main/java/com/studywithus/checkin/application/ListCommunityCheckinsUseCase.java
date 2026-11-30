@@ -8,6 +8,7 @@ import com.studywithus.community.domain.CommunityMemberRepository;
 import com.studywithus.community.domain.CommunityRepository;
 import com.studywithus.shared.domain.DomainException;
 import com.studywithus.shared.domain.PagedResult;
+import com.studywithus.social.domain.CommentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,18 +27,21 @@ public class ListCommunityCheckinsUseCase {
     private final CommunityRepository communityRepository;
     private final CommunityMemberRepository communityMemberRepository;
     private final CheckinLikeRepository checkinLikeRepository;
+    private final CommentRepository commentRepository;
 
     @Autowired
     public ListCommunityCheckinsUseCase(
             CheckinRepository checkinRepository,
             CommunityRepository communityRepository,
             CommunityMemberRepository communityMemberRepository,
-            @Autowired(required = false) CheckinLikeRepository checkinLikeRepository
+            @Autowired(required = false) CheckinLikeRepository checkinLikeRepository,
+            @Autowired(required = false) CommentRepository commentRepository
     ) {
         this.checkinRepository = checkinRepository;
         this.communityRepository = communityRepository;
         this.communityMemberRepository = communityMemberRepository;
         this.checkinLikeRepository = checkinLikeRepository;
+        this.commentRepository = commentRepository;
     }
 
     public ListCommunityCheckinsUseCase(
@@ -45,7 +49,7 @@ public class ListCommunityCheckinsUseCase {
             CommunityRepository communityRepository,
             CommunityMemberRepository communityMemberRepository
     ) {
-        this(checkinRepository, communityRepository, communityMemberRepository, null);
+        this(checkinRepository, communityRepository, communityMemberRepository, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -72,6 +76,9 @@ public class ListCommunityCheckinsUseCase {
         PagedResult<Checkin> pagedResult = checkinRepository.findByCommunityIdActive(communityId, page, size);
 
         List<UUID> checkinIds = pagedResult.content().stream().map(Checkin::getId).toList();
+        Map<UUID, Long> commentsMap = commentRepository != null && !checkinIds.isEmpty()
+                ? commentRepository.countActiveByCheckinIds(checkinIds)
+                : Collections.emptyMap();
         Map<UUID, Long> likesMap = checkinLikeRepository != null && !checkinIds.isEmpty()
                 ? checkinLikeRepository.countByCheckinIds(checkinIds)
                 : Collections.emptyMap();
@@ -82,7 +89,7 @@ public class ListCommunityCheckinsUseCase {
         List<CheckinResult> content = pagedResult.content().stream()
                 .map(c -> CheckinResult.fromDomain(
                         c,
-                        0L,
+                        commentsMap.getOrDefault(c.getId(), 0L),
                         likesMap.getOrDefault(c.getId(), 0L),
                         likedIds.contains(c.getId())
                 ))

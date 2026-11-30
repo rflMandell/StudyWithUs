@@ -13,4 +13,5 @@ public interface CommentRepository {
     PagedResult<Comment> findByCheckinId(UUID checkinId, int page, int size);
     long countByCheckinId(UUID checkinId);
     Map<UUID, Long> countActiveByCheckinIds(Collection<UUID> checkinIds);
+    Map<UUID, UUID> findCheckinIdsByCommentIds(Collection<UUID> commentIds);
 }

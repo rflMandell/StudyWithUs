@@ -9,6 +9,7 @@ public interface CommunityRepository {
     Community save(Community community);
     Optional<Community> findById(UUID id);
     boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, UUID excludeId);
     PagedResult<Community> findPublicCommunities(String search, int page, int size);
     java.util.List<Community> findAllById(Iterable<UUID> ids);
     long countByOwnerId(UUID ownerId);

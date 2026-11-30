@@ -24,4 +24,7 @@ public interface SpringDataCommentRepository extends JpaRepository<CommentJpaEnt
 
     @Query("SELECT c.checkinId, COUNT(c) FROM CommentJpaEntity c WHERE c.checkinId IN :checkinIds AND c.deletedAt IS NULL GROUP BY c.checkinId")
     List<Object[]> countActiveGroupedByCheckinIds(@Param("checkinIds") Collection<UUID> checkinIds);
+
+    @Query("SELECT c.id, c.checkinId FROM CommentJpaEntity c WHERE c.id IN :commentIds")
+    List<Object[]> findCheckinIdsByCommentIds(@Param("commentIds") Collection<UUID> commentIds);
 }

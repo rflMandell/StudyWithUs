@@ -74,4 +74,20 @@ public class CommentRepositoryAdapter implements CommentRepository {
         }
         return counts;
     }
+
+    @Override
+    public Map<UUID, UUID> findCheckinIdsByCommentIds(Collection<UUID> commentIds) {
+        if (commentIds == null || commentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        List<Object[]> rows = repository.findCheckinIdsByCommentIds(commentIds);
+        Map<UUID, UUID> result = new HashMap<>();
+        for (Object[] row : rows) {
+            UUID commentId = (UUID) row[0];
+            UUID checkinId = (UUID) row[1];
+            result.put(commentId, checkinId);
+        }
+        return result;
+    }
 }

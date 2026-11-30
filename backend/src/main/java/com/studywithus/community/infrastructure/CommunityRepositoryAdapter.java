@@ -35,6 +35,11 @@ public class CommunityRepositoryAdapter implements CommunityRepository {
     }
 
     @Override
+    public boolean existsByNameIgnoreCaseAndIdNot(String name, UUID excludeId) {
+        return springDataCommunityRepository.existsByNameIgnoreCaseAndIdNotAndDeletedAtIsNull(name, excludeId);
+    }
+
+    @Override
     public PagedResult<Community> findPublicCommunities(String search, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size);
         String trimmedSearch = search != null && !search.isBlank() ? search.trim() : null;

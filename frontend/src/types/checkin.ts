@@ -11,6 +11,17 @@ export interface Checkin {
   countsAsCheckin?: boolean;
   createdAt: string;
   updatedAt: string;
+  authorName?: string | null;
+  authorUsername?: string | null;
+  authorAvatarUrl?: string | null;
+  authorLevel?: number | null;
+  authorTitle?: string | null;
+  authorAvatarBorder?: string | null;
+  communityName?: string | null;
+  communityDescription?: string | null;
+  communityImageUrl?: string | null;
+  communityVisibility?: 'PUBLIC' | 'PRIVATE' | null;
+  communityMembersCount?: number | null;
 }
 
 export interface CreateCheckinData {

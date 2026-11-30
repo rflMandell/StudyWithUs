@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MessageSquare, Send, Trash2, ChevronDown, ChevronUp, Heart, CornerDownRight, X } from 'lucide-react';
 import { Comment } from '../types/comment';
 import { commentService } from '../services/commentService';
@@ -11,6 +11,7 @@ interface CommentSectionProps {
   initialLikedByCurrentUser?: boolean;
   isMember?: boolean;
   currentUserId?: string;
+  defaultExpanded?: boolean;
 }
 
 export const CommentSection: React.FC<CommentSectionProps> = ({
@@ -20,8 +21,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
   initialLikedByCurrentUser = false,
   isMember = true,
   currentUserId,
+  defaultExpanded = false,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultExpanded);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentsCount, setCommentsCount] = useState(initialCommentsCount);
   const [checkinLikesCount, setCheckinLikesCount] = useState(initialLikesCount);
@@ -36,6 +39,37 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!defaultExpanded) return;
+
+    let isMounted = true;
+    setIsOpen(true);
+    setIsLoading(true);
+    setError(null);
+
+    commentService
+      .listComments(checkinId, 0, 50)
+      .then((response) => {
+        if (!isMounted) return;
+        setComments(response.content);
+        setCommentsCount(response.totalElements);
+        setHasLoaded(true);
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setError('Não foi possível carregar os comentários.');
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [checkinId, defaultExpanded]);
 
   const repliesByParent = useMemo(() => {
     const map = new Map<string, Comment[]>();
@@ -58,13 +92,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
     const nextState = !isOpen;
     setIsOpen(nextState);
 
-    if (nextState && comments.length === 0) {
+    if (nextState && !hasLoaded && comments.length === 0) {
       setIsLoading(true);
       setError(null);
       try {
         const response = await commentService.listComments(checkinId, 0, 50);
         setComments(response.content);
         setCommentsCount(response.totalElements);
+        setHasLoaded(true);
       } catch (err: any) {
         setError('Não foi possível carregar os comentários.');
       } finally {

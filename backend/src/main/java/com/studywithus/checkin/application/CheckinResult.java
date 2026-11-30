@@ -19,8 +19,41 @@ public record CheckinResult(
         boolean likedByCurrentUser,
         boolean countsAsCheckin,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String authorName,
+        String authorUsername,
+        String authorAvatarUrl,
+        Integer authorLevel,
+        String authorTitle,
+        String authorAvatarBorder,
+        String communityName,
+        String communityDescription,
+        String communityImageUrl,
+        String communityVisibility,
+        Long communityMembersCount
 ) {
+    public CheckinResult(
+            UUID id,
+            UUID userId,
+            UUID communityId,
+            String caption,
+            List<String> mediaKeys,
+            long commentsCount,
+            long likesCount,
+            boolean likedByCurrentUser,
+            boolean countsAsCheckin,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(
+                id, userId, communityId, caption, mediaKeys,
+                commentsCount, likesCount, likedByCurrentUser, countsAsCheckin,
+                createdAt, updatedAt,
+                null, null, null, null, null, null,
+                null, null, null, null, null
+        );
+    }
+
     public CheckinResult(
             UUID id,
             UUID userId,
@@ -50,6 +83,33 @@ public record CheckinResult(
             long likesCount,
             boolean likedByCurrentUser
     ) {
+        return fromDomain(
+                checkin,
+                commentsCount,
+                likesCount,
+                likedByCurrentUser,
+                null, null, null, null, null, null,
+                null, null, null, null, null
+        );
+    }
+
+    public static CheckinResult fromDomain(
+            Checkin checkin,
+            long commentsCount,
+            long likesCount,
+            boolean likedByCurrentUser,
+            String authorName,
+            String authorUsername,
+            String authorAvatarUrl,
+            Integer authorLevel,
+            String authorTitle,
+            String authorAvatarBorder,
+            String communityName,
+            String communityDescription,
+            String communityImageUrl,
+            String communityVisibility,
+            Long communityMembersCount
+    ) {
         List<String> keys = checkin.getMedia() != null
                 ? checkin.getMedia().stream().map(CheckinMedia::getStorageKey).toList()
                 : Collections.emptyList();
@@ -65,7 +125,18 @@ public record CheckinResult(
                 likedByCurrentUser,
                 checkin.isCountsAsCheckin(),
                 checkin.getCreatedAt(),
-                checkin.getUpdatedAt()
+                checkin.getUpdatedAt(),
+                authorName,
+                authorUsername,
+                authorAvatarUrl,
+                authorLevel,
+                authorTitle,
+                authorAvatarBorder,
+                communityName,
+                communityDescription,
+                communityImageUrl,
+                communityVisibility,
+                communityMembersCount
         );
     }
 }

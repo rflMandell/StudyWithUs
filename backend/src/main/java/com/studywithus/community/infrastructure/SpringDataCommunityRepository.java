@@ -13,6 +13,8 @@ public interface SpringDataCommunityRepository extends JpaRepository<CommunityJp
 
     boolean existsByNameIgnoreCaseAndDeletedAtIsNull(String name);
 
+    boolean existsByNameIgnoreCaseAndIdNotAndDeletedAtIsNull(String name, UUID id);
+
     long countByOwnerIdAndDeletedAtIsNull(UUID ownerId);
 
     Page<CommunityJpaEntity> findByVisibilityAndDeletedAtIsNullOrderByCreatedAtDesc(

@@ -7,6 +7,7 @@ import {
   CreateCommunityData,
   JoinRequestStatus,
   PagedResponse,
+  UpdateCommunityData,
 } from '../types/community';
 
 export const communityService = {
@@ -33,6 +34,21 @@ export const communityService = {
 
   async createCommunity(data: CreateCommunityData): Promise<Community> {
     const response = await api.post<Community>('/communities', data);
+    return response.data;
+  },
+
+  async updateCommunity(id: string, data: UpdateCommunityData): Promise<Community> {
+    const response = await api.patch<Community>(`/communities/${id}`, data);
+    return response.data;
+  },
+
+  async uploadCommunityPhoto(id: string, mediaId: string): Promise<Community> {
+    const response = await api.post<Community>(`/communities/${id}/cover/upload`, { mediaId });
+    return response.data;
+  },
+
+  async uploadCommunityBanner(id: string, mediaId: string): Promise<Community> {
+    const response = await api.post<Community>(`/communities/${id}/banner/upload`, { mediaId });
     return response.data;
   },
 

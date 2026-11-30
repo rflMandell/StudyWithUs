@@ -71,14 +71,16 @@ class CreateInAppNotificationUseCaseTest {
         assertThat(result.get().title()).isEqualTo("Novo comentário");
         verify(notificationRepository).save(any(InAppNotification.class));
         verify(pushNotificationPort).sendPushNotification(any(), any(), any(), any());
+        verify(realtimeNotificationPort).sendToUser(any(), any());
     }
 
     @Test
-    @DisplayName("Suppresses notification when category is disabled by preferences")
-    void shouldSuppressNotificationWhenDisabled() {
+    @DisplayName("Persists in-app notification but suppresses push and realtime when category is disabled by preferences")
+    void shouldPersistNotificationButSuppressPushAndRealtimeWhenDisabled() {
         NotificationPreferences prefs = NotificationPreferences.createDefault(userId);
         prefs.setCommentsEnabled(false);
         when(preferencesRepository.findByUserId(userId)).thenReturn(Optional.of(prefs));
+        when(notificationRepository.save(any(InAppNotification.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CreateNotificationCommand command = new CreateNotificationCommand(
                 userId,
@@ -91,8 +93,10 @@ class CreateInAppNotificationUseCaseTest {
 
         Optional<NotificationResult> result = useCase.execute(command);
 
-        assertThat(result).isEmpty();
-        verify(notificationRepository, never()).save(any());
+        assertThat(result).isPresent();
+        assertThat(result.get().title()).isEqualTo("Novo comentário");
+        verify(notificationRepository).save(any(InAppNotification.class));
         verify(pushNotificationPort, never()).sendPushNotification(any(), any(), any(), any());
+        verify(realtimeNotificationPort, never()).sendToUser(any(), any());
     }
 }

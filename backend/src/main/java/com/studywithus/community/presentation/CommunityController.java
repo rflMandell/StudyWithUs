@@ -19,7 +19,9 @@ import com.studywithus.community.application.RequestJoinCommunityCommand;
 import com.studywithus.community.application.RequestJoinCommunityUseCase;
 import com.studywithus.community.application.ReviewJoinRequestCommand;
 import com.studywithus.community.application.ReviewJoinRequestUseCase;
+import com.studywithus.community.application.UpdateCommunityBannerUseCase;
 import com.studywithus.community.application.UpdateCommunityCoverUseCase;
+import com.studywithus.community.application.UpdateCommunityUseCase;
 import com.studywithus.community.application.UpdateMemberRoleCommand;
 import com.studywithus.community.application.UpdateMemberRoleUseCase;
 import com.studywithus.community.domain.CommunityJoinRequestStatus;
@@ -34,6 +36,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -62,6 +65,8 @@ public class CommunityController {
     private final UpdateMemberRoleUseCase updateMemberRoleUseCase;
     private final RemoveCommunityMemberUseCase removeCommunityMemberUseCase;
     private final UpdateCommunityCoverUseCase updateCommunityCoverUseCase;
+    private final UpdateCommunityBannerUseCase updateCommunityBannerUseCase;
+    private final UpdateCommunityUseCase updateCommunityUseCase;
 
     @PostMapping
     public ResponseEntity<CommunityResponse> createCommunity(
@@ -194,6 +199,16 @@ public class CommunityController {
         return ResponseEntity.ok(CommunityMemberResponse.from(result));
     }
 
+    @PatchMapping("/{communityId}")
+    public ResponseEntity<CommunityResponse> updateCommunity(
+            @PathVariable UUID communityId,
+            @Valid @RequestBody UpdateCommunityRequest request,
+            @AuthenticationPrincipal SecurityUserPrincipal principal
+    ) {
+        CommunityResult result = updateCommunityUseCase.execute(request.toCommand(communityId, principal.getId()));
+        return ResponseEntity.ok(CommunityResponse.from(result));
+    }
+
     @PostMapping("/{communityId}/cover/upload")
     public ResponseEntity<CommunityResponse> uploadCover(
             @PathVariable UUID communityId,
@@ -201,6 +216,16 @@ public class CommunityController {
             @AuthenticationPrincipal SecurityUserPrincipal principal
     ) {
         CommunityResult result = updateCommunityCoverUseCase.execute(communityId, principal.getId(), request.mediaId());
+        return ResponseEntity.ok(CommunityResponse.from(result));
+    }
+
+    @PostMapping("/{communityId}/banner/upload")
+    public ResponseEntity<CommunityResponse> uploadBanner(
+            @PathVariable UUID communityId,
+            @Valid @RequestBody UpdateCommunityBannerRequest request,
+            @AuthenticationPrincipal SecurityUserPrincipal principal
+    ) {
+        CommunityResult result = updateCommunityBannerUseCase.execute(communityId, principal.getId(), request.mediaId());
         return ResponseEntity.ok(CommunityResponse.from(result));
     }
 

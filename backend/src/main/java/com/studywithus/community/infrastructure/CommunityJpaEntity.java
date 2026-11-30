@@ -41,6 +41,9 @@ public class CommunityJpaEntity {
     @Column(name = "image_url", columnDefinition = "TEXT")
     private String imageUrl;
 
+    @Column(name = "banner_url", columnDefinition = "TEXT")
+    private String bannerUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private CommunityVisibility visibility;
@@ -69,6 +72,7 @@ public class CommunityJpaEntity {
                 .name(name)
                 .description(description)
                 .imageUrl(imageUrl)
+                .bannerUrl(bannerUrl)
                 .visibility(visibility)
                 .ownerId(ownerId)
                 .rankingType(rankingType)
@@ -85,6 +89,7 @@ public class CommunityJpaEntity {
                 .name(community.getName())
                 .description(community.getDescription())
                 .imageUrl(community.getImageUrl())
+                .bannerUrl(community.getBannerUrl())
                 .visibility(community.getVisibility())
                 .ownerId(community.getOwnerId())
                 .rankingType(community.getRankingType() != null ? community.getRankingType() : "WEEKLY")

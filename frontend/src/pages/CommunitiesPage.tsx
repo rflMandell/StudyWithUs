@@ -133,82 +133,128 @@ export const CommunitiesPage: React.FC = () => {
                       navigate(`/communities/${comm.id}`);
                     }
                   }}
-                  style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                  style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
                 >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                      <span
-                        className="user-badge"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
-                          backgroundColor: comm.visibility === 'PUBLIC' ? '#ecfdf5' : '#fef3c7',
-                          color: comm.visibility === 'PUBLIC' ? '#065f46' : '#92400e',
-                        }}
-                      >
-                        {comm.visibility === 'PUBLIC' ? <Globe size={12} /> : <Lock size={12} />}
-                        {comm.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
-                      </span>
-
-                      <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                        <Users size={14} />
-                        {comm.membersCount} {comm.membersCount === 1 ? 'membro' : 'membros'}
-                      </span>
-                    </div>
-
-                    <h3 style={{ fontSize: '1.2rem', marginBottom: '0.4rem' }}>{comm.name}</h3>
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem', lineHeight: '1.4' }}>
-                      {comm.description || 'Sem descrição fornecida.'}
-                    </p>
+                  <div
+                    style={{
+                      height: '76px',
+                      background: 'linear-gradient(135deg, var(--primary-light) 0%, var(--bg-secondary) 100%)',
+                      borderBottom: '1px solid var(--border)',
+                    }}
+                  >
+                    {comm.bannerUrl && (
+                      <img
+                        src={comm.bannerUrl}
+                        alt={`Banner de ${comm.name}`}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    )}
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.6rem', marginTop: 'auto' }}>
-                    <Link
-                      to={`/communities/${comm.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="btn btn-secondary"
-                      style={{ flex: 1, padding: '0.55rem', fontSize: '0.875rem' }}
-                    >
-                      Detalhes
-                    </Link>
+                  <div style={{ padding: '1.25rem 1.5rem 1.5rem', display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                        <span
+                          className="user-badge"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            backgroundColor: comm.visibility === 'PUBLIC' ? '#ecfdf5' : '#fef3c7',
+                            color: comm.visibility === 'PUBLIC' ? '#065f46' : '#92400e',
+                          }}
+                        >
+                          {comm.visibility === 'PUBLIC' ? <Globe size={12} /> : <Lock size={12} />}
+                          {comm.visibility === 'PUBLIC' ? 'Pública' : 'Privada'}
+                        </span>
 
-                    {isMember ? (
-                      <span
+                        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <Users size={14} />
+                          {comm.membersCount} {comm.membersCount === 1 ? 'membro' : 'membros'}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                        <div
+                          style={{
+                            width: '44px',
+                            height: '44px',
+                            borderRadius: '10px',
+                            backgroundColor: 'var(--primary-light)',
+                            color: 'var(--primary)',
+                            border: '1px solid var(--border)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            overflow: 'hidden',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {comm.imageUrl ? (
+                            <img
+                              src={comm.imageUrl}
+                              alt={`Foto de ${comm.name}`}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            />
+                          ) : (
+                            <Users size={20} />
+                          )}
+                        </div>
+                        <h3 style={{ fontSize: '1.2rem', marginBottom: 0 }}>{comm.name}</h3>
+                      </div>
+
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem', lineHeight: '1.4' }}>
+                        {comm.description || 'Sem descrição fornecida.'}
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.6rem', marginTop: 'auto' }}>
+                      <Link
+                        to={`/communities/${comm.id}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="btn btn-secondary"
-                        style={{
-                          flex: 1,
-                          padding: '0.55rem',
-                          fontSize: '0.875rem',
-                          color: '#059669',
-                          borderColor: '#a7f3d0',
-                          backgroundColor: '#ecfdf5',
-                          gap: '0.3rem',
-                        }}
-                      >
-                        <Check size={14} />
-                        {comm.currentUserRole === 'OWNER' ? 'Owner' : 'Membro'}
-                      </span>
-                    ) : comm.visibility === 'PUBLIC' ? (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleJoin(comm.id);
-                        }}
-                        disabled={joiningId === comm.id}
-                        className="btn btn-primary"
                         style={{ flex: 1, padding: '0.55rem', fontSize: '0.875rem' }}
                       >
-                        {joiningId === comm.id ? 'Entrando...' : 'Participar'}
-                      </button>
-                    ) : (
-                      <span
-                        className="btn btn-secondary"
-                        style={{ flex: 1, padding: '0.55rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}
-                      >
-                        Privada
-                      </span>
-                    )}
+                        Detalhes
+                      </Link>
+
+                      {isMember ? (
+                        <span
+                          className="btn btn-secondary"
+                          style={{
+                            flex: 1,
+                            padding: '0.55rem',
+                            fontSize: '0.875rem',
+                            color: '#059669',
+                            borderColor: '#a7f3d0',
+                            backgroundColor: '#ecfdf5',
+                            gap: '0.3rem',
+                          }}
+                        >
+                          <Check size={14} />
+                          {comm.currentUserRole === 'OWNER' ? 'Owner' : 'Membro'}
+                        </span>
+                      ) : comm.visibility === 'PUBLIC' ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleJoin(comm.id);
+                          }}
+                          disabled={joiningId === comm.id}
+                          className="btn btn-primary"
+                          style={{ flex: 1, padding: '0.55rem', fontSize: '0.875rem' }}
+                        >
+                          {joiningId === comm.id ? 'Entrando...' : 'Participar'}
+                        </button>
+                      ) : (
+                        <span
+                          className="btn btn-secondary"
+                          style={{ flex: 1, padding: '0.55rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}
+                        >
+                          Privada
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
