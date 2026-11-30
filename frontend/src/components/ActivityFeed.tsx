@@ -1,30 +1,61 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Newspaper, Users, Clock, Award, Image, RefreshCw, ChevronDown } from 'lucide-react';
-import { FeedItem } from '../types/feed';
+import { Newspaper, Users, Clock, Award, Image, RefreshCw, ChevronDown, Plus, ArrowUp } from 'lucide-react';
+import { FeedItem, FeedResponse } from '../types/feed';
+import { Community } from '../types/community';
 import { feedService } from '../services/feedService';
+import { communityService } from '../services/communityService';
+import { realtimeService } from '../services/realtimeService';
 import { useAuth } from '../hooks/useAuth';
 import { CommentSection } from './CommentSection';
+import { FeedPostComposer } from './FeedPostComposer';
 import { getAvatarBorderStyle } from '../utils/levelCosmetics';
 
 interface ActivityFeedProps {
   refreshKey?: number;
+  onPostCreated?: () => Promise<void> | void;
+  pollIntervalMs?: number;
 }
 
-export const ActivityFeed: React.FC<ActivityFeedProps> = ({ refreshKey = 0 }) => {
+const DEFAULT_POLL_INTERVAL_MS = 30_000;
+
+export const ActivityFeed: React.FC<ActivityFeedProps> = ({
+  refreshKey = 0,
+  onPostCreated,
+  pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+}) => {
   const { user } = useAuth();
+  const [myCommunities, setMyCommunities] = useState<Community[]>([]);
+  const [activeFeed, setActiveFeed] = useState<'for-you' | string>('for-you');
   const [items, setItems] = useState<FeedItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasNewPosts, setHasNewPosts] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadInitialFeed = async () => {
+  const itemsRef = useRef<FeedItem[]>([]);
+  const isLoadingRef = useRef<boolean>(true);
+  itemsRef.current = items;
+  isLoadingRef.current = isLoading;
+
+  const fetchFeedPage = useCallback(
+    async (feedTarget: 'for-you' | string, cursor: string | null, limit: number): Promise<FeedResponse> => {
+      if (feedTarget === 'for-you') {
+        return feedService.getFeed(cursor, limit);
+      }
+      return feedService.getCommunityFeed(feedTarget, cursor, limit);
+    },
+    []
+  );
+
+  const loadInitialFeed = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setHasNewPosts(false);
     try {
-      const response = await feedService.getFeed(null, 10);
+      const response = await fetchFeedPage(activeFeed, null, 10);
       setItems(response.content);
       setNextCursor(response.nextCursor || null);
       setHasMore(response.hasMore);
@@ -34,13 +65,13 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({ refreshKey = 0 }) =>
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [activeFeed, fetchFeedPage]);
 
   const handleLoadMore = async () => {
     if (!nextCursor || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const response = await feedService.getFeed(nextCursor, 10);
+      const response = await fetchFeedPage(activeFeed, nextCursor, 10);
       setItems((prev) => [...prev, ...response.content]);
       setNextCursor(response.nextCursor || null);
       setHasMore(response.hasMore);
@@ -52,17 +83,84 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({ refreshKey = 0 }) =>
   };
 
   useEffect(() => {
+    let isMounted = true;
+    communityService
+      .listMyCommunities()
+      .then((communities) => {
+        if (isMounted) {
+          setMyCommunities(communities);
+        }
+      })
+      .catch(() => {
+        // Keep For you feed usable even if communities list fails to load
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     loadInitialFeed();
-  }, [refreshKey]);
+  }, [loadInitialFeed, refreshKey]);
+
+  // Listen for realtime new posts
+  useEffect(() => {
+    const unsubscribe = realtimeService.subscribe((notification) => {
+      if (notification.type !== 'NEW_CHECKIN') return;
+      const actorId = notification.data?.actorId || notification.data?.userId;
+      if (actorId && user?.id && actorId === user.id) return;
+
+      if (activeFeed === 'for-you' || notification.communityId === activeFeed) {
+        setHasNewPosts(true);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [activeFeed, user?.id]);
+
+  // Periodic check for new posts
+  useEffect(() => {
+    if (pollIntervalMs <= 0) return;
+
+    const intervalId = setInterval(async () => {
+      if (isLoadingRef.current) return;
+      try {
+        const latest = await fetchFeedPage(activeFeed, null, 1);
+        const latestTopId = latest.content[0]?.id;
+        const currentTopId = itemsRef.current[0]?.id;
+        if (latestTopId && latestTopId !== currentTopId) {
+          setHasNewPosts(true);
+        }
+      } catch {
+        // Silent background check failure
+      }
+    }, pollIntervalMs);
+
+    return () => clearInterval(intervalId);
+  }, [activeFeed, fetchFeedPage, pollIntervalMs]);
+
+  const handleComposerPostCreated = async () => {
+    await loadInitialFeed();
+    if (onPostCreated) {
+      await onPostCreated();
+    }
+  };
+
+  const visibleCommunities = myCommunities.slice(0, 2);
+  const hasMoreCommunities = myCommunities.length > 2;
+  const activeCommunity = myCommunities.find((c) => c.id === activeFeed) || null;
 
   return (
     <div className="card" style={{ marginBottom: '2rem' }}>
+      {/* Header */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: '1.25rem',
+          marginBottom: '1rem',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
@@ -88,6 +186,130 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({ refreshKey = 0 }) =>
           <span>Atualizar</span>
         </button>
       </div>
+
+      {/* Subfeed selector list inside the feed box */}
+      <div
+        role="tablist"
+        aria-label="Subfeeds"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          flexWrap: 'wrap',
+          paddingBottom: '0.9rem',
+          marginBottom: '1rem',
+          borderBottom: '1px solid var(--border)',
+        }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeFeed === 'for-you'}
+          onClick={() => setActiveFeed('for-you')}
+          style={{
+            padding: '0.45rem 0.9rem',
+            borderRadius: '9999px',
+            border: activeFeed === 'for-you' ? '1px solid var(--primary)' : '1px solid var(--border)',
+            backgroundColor: activeFeed === 'for-you' ? 'var(--primary)' : 'var(--bg-secondary)',
+            color: activeFeed === 'for-you' ? '#ffffff' : 'var(--text-main)',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          For you
+        </button>
+
+        {visibleCommunities.map((community) => {
+          const isSelected = activeFeed === community.id;
+          return (
+            <button
+              key={community.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setActiveFeed(community.id)}
+              style={{
+                padding: '0.45rem 0.9rem',
+                borderRadius: '9999px',
+                border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border)',
+                backgroundColor: isSelected ? 'var(--primary)' : 'var(--bg-secondary)',
+                color: isSelected ? '#ffffff' : 'var(--text-main)',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <Users size={13} />
+              <span>{community.name}</span>
+            </button>
+          );
+        })}
+
+        {hasMoreCommunities && (
+          <Link
+            to="/communities"
+            aria-label="Ver todas as comunidades"
+            title="Ver todas as comunidades"
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '9999px',
+              border: '1px solid var(--border)',
+              backgroundColor: 'var(--bg-secondary)',
+              color: 'var(--text-main)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textDecoration: 'none',
+            }}
+          >
+            <Plus size={16} />
+          </Link>
+        )}
+      </div>
+
+      {/* Inline post composer at the top of the feed (non-sticky) */}
+      <FeedPostComposer
+        communityId={activeCommunity?.id ?? null}
+        communityName={activeCommunity?.name ?? null}
+        onCreated={handleComposerPostCreated}
+      />
+
+      {/* Sticky new posts banner */}
+      {hasNewPosts && (
+        <div
+          data-testid="new-posts-banner"
+          style={{
+            position: 'sticky',
+            top: '1rem',
+            zIndex: 20,
+            display: 'flex',
+            justifyContent: 'center',
+            marginBottom: '1rem',
+          }}
+        >
+          <button
+            type="button"
+            onClick={loadInitialFeed}
+            className="btn btn-primary"
+            style={{
+              width: 'auto',
+              padding: '0.5rem 1.1rem',
+              borderRadius: '9999px',
+              fontSize: '0.85rem',
+              gap: '0.45rem',
+              boxShadow: '0 4px 12px rgba(79, 70, 229, 0.35)',
+            }}
+          >
+            <ArrowUp size={15} />
+            <span>Você possui novos posts! Atualizar feed</span>
+          </button>
+        </div>
+      )}
 
       {isLoading ? (
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '2rem 0' }}>
@@ -215,42 +437,29 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({ refreshKey = 0 }) =>
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.15rem' }}>
-                      {item.communityId ? (
-                        <Link
-                          to={`/communities/${item.communityId}`}
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 500,
-                            backgroundColor: 'var(--bg-secondary)',
-                            color: 'var(--text-muted)',
-                            padding: '0.1rem 0.45rem',
-                            borderRadius: '4px',
-                            textDecoration: 'none',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.25rem',
-                          }}
-                        >
-                          <Users size={11} />
-                          {item.communityName || 'Comunidade'}
-                        </Link>
-                      ) : (
-                        <span
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 500,
-                            backgroundColor: 'var(--bg-secondary)',
-                            color: 'var(--text-muted)',
-                            padding: '0.1rem 0.45rem',
-                            borderRadius: '4px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                          }}
-                        >
-                          Post pessoal
-                        </span>
+                      {item.communityId && (
+                        <>
+                          <Link
+                            to={`/communities/${item.communityId}`}
+                            style={{
+                              fontSize: '0.75rem',
+                              fontWeight: 500,
+                              backgroundColor: 'var(--bg-secondary)',
+                              color: 'var(--text-muted)',
+                              padding: '0.1rem 0.45rem',
+                              borderRadius: '4px',
+                              textDecoration: 'none',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                            }}
+                          >
+                            <Users size={11} />
+                            {item.communityName || 'Comunidade'}
+                          </Link>
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>•</span>
+                        </>
                       )}
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>•</span>
                       <span
                         style={{
                           fontSize: '0.75rem',

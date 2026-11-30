@@ -19,6 +19,19 @@ vi.mock('../services/pointsService', () => ({
 vi.mock('../services/feedService', () => ({
   feedService: {
     getFeed: vi.fn(),
+    getCommunityFeed: vi.fn(),
+  },
+}));
+
+vi.mock('../services/communityService', () => ({
+  communityService: {
+    listMyCommunities: vi.fn().mockResolvedValue([]),
+  },
+}));
+
+vi.mock('../services/realtimeService', () => ({
+  realtimeService: {
+    subscribe: vi.fn(() => () => {}),
   },
 }));
 
@@ -239,7 +252,7 @@ describe('DashboardPage', () => {
       expect(screen.queryByRole('dialog', { name: 'Novo Post' })).not.toBeInTheDocument();
       expect(feedService.getFeed).toHaveBeenCalledTimes(2);
       expect(screen.getByText('Estudando arquitetura de software!')).toBeInTheDocument();
-      expect(screen.getByText('Post pessoal')).toBeInTheDocument();
+      expect(screen.queryByText('Post pessoal')).not.toBeInTheDocument();
     });
   });
 

@@ -7,6 +7,7 @@ import {
   FileText,
   Globe,
   Lock,
+  LogOut,
   Monitor,
   Moon,
   PauseCircle,
@@ -514,7 +515,31 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 3. Desativar Conta */}
+            {/* 3. Sair da Conta */}
+            <div className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                <LogOut size={18} color="var(--primary)" />
+                <h3 style={{ margin: 0 }}>Sair da Conta</h3>
+              </div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1rem' }}>
+                Encerre sua sessão atual neste dispositivo. Você poderá entrar novamente a qualquer
+                momento com seu usuário e senha.
+              </p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ width: 'auto', gap: '0.4rem' }}
+                onClick={async () => {
+                  await logout();
+                  navigate('/login');
+                }}
+              >
+                <LogOut size={16} />
+                <span>Sair da Conta</span>
+              </button>
+            </div>
+
+            {/* 4. Desativar Conta */}
             <div className="card">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
                 <PauseCircle size={18} color="var(--primary)" />

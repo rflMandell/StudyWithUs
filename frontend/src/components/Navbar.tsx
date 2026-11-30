@@ -1,12 +1,12 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, LogOut, Award, User as UserIcon, Users, ShieldCheck, Settings } from 'lucide-react';
+import { BookOpen, Award, User as UserIcon, Users, ShieldCheck, Settings } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { isAdminRole } from '../services/adminService';
 import { UserSearchBar } from './UserSearchBar';
 
 export const Navbar: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const location = useLocation();
 
   return (
@@ -106,16 +106,6 @@ export const Navbar: React.FC = () => {
               <Award size={14} />
               {user.lifetimePoints} pts
             </span>
-
-            <button
-              onClick={() => logout()}
-              className="btn btn-secondary"
-              style={{ width: 'auto', padding: '0.4rem 0.8rem', fontSize: '0.875rem', gap: '0.4rem' }}
-              title="Encerrar sessão"
-            >
-              <LogOut size={16} />
-              <span>Sair</span>
-            </button>
           </div>
         )}
       </div>

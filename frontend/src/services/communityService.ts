@@ -19,6 +19,13 @@ export const communityService = {
     return response.data;
   },
 
+  async listMyCommunities(): Promise<Community[]> {
+    const response = await api.get<PagedResponse<Community>>('/communities', {
+      params: { page: 0, size: 50 },
+    });
+    return response.data.content.filter((community) => Boolean(community.currentUserRole));
+  },
+
   async getCommunityDetails(communityId: string): Promise<Community> {
     const response = await api.get<Community>(`/communities/${communityId}`);
     return response.data;

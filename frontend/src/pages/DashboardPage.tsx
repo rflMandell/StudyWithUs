@@ -116,7 +116,12 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <ActivityFeed refreshKey={feedRefreshKey} />
+        <ActivityFeed
+          refreshKey={feedRefreshKey}
+          onPostCreated={async () => {
+            await Promise.all([fetchPoints(), refreshUser?.()]);
+          }}
+        />
 
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>

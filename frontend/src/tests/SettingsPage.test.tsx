@@ -266,10 +266,22 @@ describe('SettingsPage', () => {
       screen.getByRole('heading', { name: 'Diretrizes da Comunidade e LGPD' })
     ).toBeInTheDocument();
   });
+
+  it('logs out and redirects to /login when clicking Sair da Conta', async () => {
+    const authValue = createAuthContext();
+    renderSettings(authValue);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sair da Conta' }));
+
+    await waitFor(() => {
+      expect(authValue.logout).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith('/login');
+    });
+  });
 });
 
 describe('Navbar Configurações link', () => {
-  it('renders Configurações link pointing to /settings', () => {
+  it('renders Configurações link pointing to /settings and does not render Sair button', () => {
     const authValue = createAuthContext();
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -282,5 +294,6 @@ describe('Navbar Configurações link', () => {
     const settingsLink = screen.getByRole('link', { name: /Configurações/i });
     expect(settingsLink).toBeInTheDocument();
     expect(settingsLink).toHaveAttribute('href', '/settings');
+    expect(screen.queryByRole('button', { name: /Sair/i })).not.toBeInTheDocument();
   });
 });
