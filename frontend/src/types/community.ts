@@ -3,6 +3,21 @@ export type CommunityRole = 'OWNER' | 'ADMIN' | 'MODERATOR' | 'MEMBER';
 export type MemberStatus = 'ACTIVE' | 'LEFT' | 'BANNED';
 export type JoinRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
+export type CommunityVisibilityFilter = 'ALL' | 'PUBLIC' | 'PRIVATE';
+export type CommunityMembershipFilter = 'ALL' | 'JOINED' | 'NOT_JOINED';
+export type CommunitySortOption = 'RECENT' | 'MOST_MEMBERS' | 'NAME_ASC';
+export type CommunityRankingFilter = 'ALL' | 'WEEKLY' | 'MONTHLY' | 'ALL_TIME';
+
+export interface CommunitySearchParams {
+  search?: string;
+  visibility?: CommunityVisibilityFilter;
+  rankingType?: CommunityRankingFilter;
+  membership?: CommunityMembershipFilter;
+  sort?: CommunitySortOption;
+  page?: number;
+  size?: number;
+}
+
 export interface Community {
   id: string;
   name: string;

@@ -86,6 +86,14 @@ describe('Navbar Notifications Badge', () => {
     expect(notificationsLink).toHaveAttribute('href', '/notifications');
   });
 
+  it('renders the Explorar link pointing to /explore', () => {
+    renderNavbarWithUnreadCount(0);
+
+    const exploreLink = screen.getByRole('link', { name: /explorar/i });
+    expect(exploreLink).toBeInTheDocument();
+    expect(exploreLink).toHaveAttribute('href', '/explore');
+  });
+
   it('shows the unseen notifications badge with the exact count when unreadCount > 0', () => {
     renderNavbarWithUnreadCount(7);
 

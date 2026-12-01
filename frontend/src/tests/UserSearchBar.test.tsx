@@ -3,12 +3,19 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UserSearchBar } from '../components/UserSearchBar';
 import { userService } from '../services/userService';
+import { communityService } from '../services/communityService';
 import { AuthContext, AuthContextType } from '../context/AuthContext';
 import { User } from '../types/auth';
 
 vi.mock('../services/userService', () => ({
   userService: {
     searchUsers: vi.fn(),
+  },
+}));
+
+vi.mock('../services/communityService', () => ({
+  communityService: {
+    listCommunities: vi.fn(),
   },
 }));
 
@@ -43,6 +50,7 @@ const renderSearchBar = () => {
           <Route path="/" element={<div>Home</div>} />
           <Route path="/profile/:userId" element={<div>Viewed User Profile</div>} />
           <Route path="/profile" element={<div>Own Profile</div>} />
+          <Route path="/communities/:id" element={<div>Community Detail</div>} />
         </Routes>
       </AuthContext.Provider>
     </MemoryRouter>
@@ -52,9 +60,17 @@ const renderSearchBar = () => {
 describe('UserSearchBar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(communityService.listCommunities).mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 5,
+      totalElements: 0,
+      totalPages: 0,
+      hasNext: false,
+    });
   });
 
-  it('searches by name prefix and displays matching users below the search bar', async () => {
+  it('searches both profiles and communities and displays both sections', async () => {
     vi.mocked(userService.searchUsers).mockResolvedValue([
       {
         id: 'user-ra-1',
@@ -72,13 +88,41 @@ describe('UserSearchBar', () => {
       },
     ]);
 
+    vi.mocked(communityService.listCommunities).mockResolvedValue({
+      content: [
+        {
+          id: 'comm-ra-1',
+          name: 'Raciocínio Lógico',
+          visibility: 'PUBLIC',
+          ownerId: 'user-ra-1',
+          rankingType: 'WEEKLY',
+          timezone: 'UTC',
+          membersCount: 15,
+          createdAt: '2026-10-01T10:00:00Z',
+        },
+      ],
+      page: 0,
+      size: 5,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+    });
+
     renderSearchBar();
 
-    const input = screen.getByLabelText('Buscar perfis');
+    const input = screen.getByLabelText('Buscar perfis ou comunidades');
     fireEvent.change(input, { target: { value: 'Ra' } });
 
     await waitFor(() => {
       expect(userService.searchUsers).toHaveBeenCalledWith('Ra');
+      expect(communityService.listCommunities).toHaveBeenCalledWith({
+        search: 'Ra',
+        page: 0,
+        size: 5,
+      });
+      expect(screen.getByText('Comunidades')).toBeInTheDocument();
+      expect(screen.getByText('Raciocínio Lógico')).toBeInTheDocument();
+      expect(screen.getByText('Perfis')).toBeInTheDocument();
       expect(screen.getByText('Rafael Mendes')).toBeInTheDocument();
       expect(screen.getByText('@rafael_m')).toBeInTheDocument();
       expect(screen.getByText('Raquel Souza')).toBeInTheDocument();
@@ -87,7 +131,7 @@ describe('UserSearchBar', () => {
     });
   });
 
-  it('supports @ username search and navigates to /profile/:id on click', async () => {
+  it('navigates to /profile/:id when clicking a profile result', async () => {
     vi.mocked(userService.searchUsers).mockResolvedValue([
       {
         id: 'user-ra-1',
@@ -100,11 +144,10 @@ describe('UserSearchBar', () => {
 
     renderSearchBar();
 
-    const input = screen.getByLabelText('Buscar perfis');
+    const input = screen.getByLabelText('Buscar perfis ou comunidades');
     fireEvent.change(input, { target: { value: '@raf' } });
 
     await waitFor(() => {
-      expect(userService.searchUsers).toHaveBeenCalledWith('@raf');
       expect(screen.getByText('Rafael Mendes')).toBeInTheDocument();
     });
 
@@ -115,17 +158,60 @@ describe('UserSearchBar', () => {
     });
   });
 
-  it('shows empty state when no profiles match the query', async () => {
+  it('navigates to /communities/:id when clicking a community result', async () => {
+    vi.mocked(userService.searchUsers).mockResolvedValue([]);
+    vi.mocked(communityService.listCommunities).mockResolvedValue({
+      content: [
+        {
+          id: 'comm-1',
+          name: 'Física Quântica',
+          visibility: 'PRIVATE',
+          ownerId: 'user-1',
+          rankingType: 'WEEKLY',
+          timezone: 'UTC',
+          membersCount: 7,
+          createdAt: '2026-10-01T10:00:00Z',
+        },
+      ],
+      page: 0,
+      size: 5,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+    });
+
+    renderSearchBar();
+
+    const input = screen.getByLabelText('Buscar perfis ou comunidades');
+    fireEvent.change(input, { target: { value: 'Física' } });
+
+    await waitFor(() => {
+      expect(screen.getByText('Física Quântica')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Física Quântica'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Community Detail')).toBeInTheDocument();
+    });
+  });
+
+  it('shows empty state when neither profiles nor communities match the query', async () => {
     vi.mocked(userService.searchUsers).mockResolvedValue([]);
 
     renderSearchBar();
 
-    const input = screen.getByLabelText('Buscar perfis');
+    const input = screen.getByLabelText('Buscar perfis ou comunidades');
     fireEvent.change(input, { target: { value: 'ZzzNaoExiste' } });
 
     await waitFor(() => {
       expect(userService.searchUsers).toHaveBeenCalledWith('ZzzNaoExiste');
-      expect(screen.getByText('Nenhum perfil encontrado.')).toBeInTheDocument();
+      expect(communityService.listCommunities).toHaveBeenCalledWith({
+        search: 'ZzzNaoExiste',
+        page: 0,
+        size: 5,
+      });
+      expect(screen.getByText('Nenhum perfil ou comunidade encontrado.')).toBeInTheDocument();
     });
   });
 });

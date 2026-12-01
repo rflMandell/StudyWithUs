@@ -8,7 +8,7 @@ import { Community } from '../types/community';
 
 vi.mock('../services/communityService', () => ({
   communityService: {
-    listCommunities: vi.fn(),
+    listMyCommunitiesPage: vi.fn(),
     joinCommunity: vi.fn(),
   },
 }));
@@ -44,8 +44,8 @@ const mockCommunityList: Community[] = [
     ownerId: 'user-a',
     rankingType: 'WEEKLY',
     timezone: 'UTC',
-    membersCount: 1,
-    currentUserRole: null,
+    membersCount: 4,
+    currentUserRole: 'MEMBER',
     createdAt: '2026-10-30T10:00:00Z',
   },
   {
@@ -77,8 +77,8 @@ describe('CommunitiesPage', () => {
     vi.clearAllMocks();
   });
 
-  it('renders communities list and cards', async () => {
-    vi.mocked(communityService.listCommunities).mockResolvedValue({
+  it('renders user communities from listMyCommunitiesPage and explore link in header', async () => {
+    vi.mocked(communityService.listMyCommunitiesPage).mockResolvedValue({
       content: mockCommunityList,
       page: 0,
       size: 20,
@@ -92,50 +92,70 @@ describe('CommunitiesPage', () => {
     expect(screen.getByText(/comunidades acadêmicas/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /criar comunidade/i })).toBeInTheDocument();
 
+    const exploreLink = screen.getByRole('link', { name: /explorar novas comunidades/i });
+    expect(exploreLink).toBeInTheDocument();
+    expect(exploreLink).toHaveAttribute('href', '/explore');
+
     await waitFor(() => {
+      expect(communityService.listMyCommunitiesPage).toHaveBeenCalledWith(undefined);
       expect(screen.getByText('Grupo de Física 1')).toBeInTheDocument();
       expect(screen.getByText('Algoritmos Avançados')).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('button', { name: /participar/i })).toBeInTheDocument();
+    expect(screen.getByText('Membro')).toBeInTheDocument();
     expect(screen.getByText('Owner')).toBeInTheDocument();
   });
 
-  it('calls joinCommunity when user clicks Participar', async () => {
-    vi.mocked(communityService.listCommunities).mockResolvedValue({
-      content: mockCommunityList,
+  it('searches within user communities when search form is submitted', async () => {
+    vi.mocked(communityService.listMyCommunitiesPage).mockResolvedValue({
+      content: [mockCommunityList[1]],
       page: 0,
       size: 20,
-      totalElements: 2,
+      totalElements: 1,
       totalPages: 1,
       hasNext: false,
-    });
-    vi.mocked(communityService.joinCommunity).mockResolvedValue({
-      communityId: 'comm-1',
-      userId: 'user-b',
-      username: 'student_b',
-      name: 'Student B',
-      role: 'MEMBER',
-      status: 'ACTIVE',
-      joinedAt: '2026-10-30T12:00:00Z',
     });
 
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /participar/i })).toBeInTheDocument();
+      expect(screen.getByText('Algoritmos Avançados')).toBeInTheDocument();
     });
 
-    const joinBtn = screen.getByRole('button', { name: /participar/i });
-    fireEvent.click(joinBtn);
+    const input = screen.getByPlaceholderText(/buscar nas suas comunidades/i);
+    fireEvent.change(input, { target: { value: 'Algoritmos' } });
+    fireEvent.submit(input.closest('form')!);
 
     await waitFor(() => {
-      expect(communityService.joinCommunity).toHaveBeenCalledWith('comm-1');
+      expect(communityService.listMyCommunitiesPage).toHaveBeenCalledWith('Algoritmos');
+    });
+  });
+
+  it('renders empty state with explorar novas comunidades link when user has no communities', async () => {
+    vi.mocked(communityService.listMyCommunitiesPage).mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0,
+      hasNext: false,
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText(/nenhuma comunidade encontrada/i)).toBeInTheDocument();
+    });
+
+    const exploreLinks = screen.getAllByRole('link', { name: /explorar novas comunidades/i });
+    expect(exploreLinks.length).toBeGreaterThanOrEqual(2);
+    exploreLinks.forEach((link) => {
+      expect(link).toHaveAttribute('href', '/explore');
     });
   });
 
   it('renders community profile photo and banner when present and falls back cleanly when absent', async () => {
-    vi.mocked(communityService.listCommunities).mockResolvedValue({
+    vi.mocked(communityService.listMyCommunitiesPage).mockResolvedValue({
       content: [
         {
           ...mockCommunityList[0],

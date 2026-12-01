@@ -13,6 +13,7 @@ import com.studywithus.community.application.ListCommunitiesUseCase;
 import com.studywithus.community.application.ListCommunityMembersUseCase;
 import com.studywithus.community.application.ListJoinRequestsQuery;
 import com.studywithus.community.application.ListJoinRequestsUseCase;
+import com.studywithus.community.application.ListMyCommunitiesUseCase;
 import com.studywithus.community.application.RemoveCommunityMemberCommand;
 import com.studywithus.community.application.RemoveCommunityMemberUseCase;
 import com.studywithus.community.application.RequestJoinCommunityCommand;
@@ -26,6 +27,7 @@ import com.studywithus.community.application.UpdateMemberRoleCommand;
 import com.studywithus.community.application.UpdateMemberRoleUseCase;
 import com.studywithus.community.domain.CommunityJoinRequestStatus;
 import com.studywithus.community.domain.CommunityMember;
+import com.studywithus.community.domain.CommunityVisibility;
 import com.studywithus.identity.infrastructure.SecurityUserPrincipal;
 import com.studywithus.shared.domain.PagedResult;
 import com.studywithus.shared.presentation.PagedResponse;
@@ -56,6 +58,7 @@ public class CommunityController {
     private final CreateCommunityUseCase createCommunityUseCase;
     private final GetCommunityDetailsUseCase getCommunityDetailsUseCase;
     private final ListCommunitiesUseCase listCommunitiesUseCase;
+    private final ListMyCommunitiesUseCase listMyCommunitiesUseCase;
     private final JoinCommunityUseCase joinCommunityUseCase;
     private final LeaveCommunityUseCase leaveCommunityUseCase;
     private final ListCommunityMembersUseCase listCommunityMembersUseCase;
@@ -80,12 +83,30 @@ public class CommunityController {
     @GetMapping
     public ResponseEntity<PagedResponse<CommunityResponse>> listCommunities(
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) CommunityVisibility visibility,
+            @RequestParam(required = false) String rankingType,
+            @RequestParam(required = false) String membership,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal SecurityUserPrincipal principal
     ) {
         UUID userId = principal != null ? principal.getId() : null;
-        PagedResult<CommunityResult> pagedResult = listCommunitiesUseCase.execute(search, page, size, userId);
+        PagedResult<CommunityResult> pagedResult = listCommunitiesUseCase.execute(
+                search, visibility, rankingType, membership, sort, page, size, userId
+        );
+        return ResponseEntity.ok(PagedResponse.from(pagedResult, CommunityResponse::from));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<PagedResponse<CommunityResponse>> listMyCommunities(
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal SecurityUserPrincipal principal
+    ) {
+        UUID userId = principal != null ? principal.getId() : null;
+        PagedResult<CommunityResult> pagedResult = listMyCommunitiesUseCase.execute(search, page, size, userId);
         return ResponseEntity.ok(PagedResponse.from(pagedResult, CommunityResponse::from));
     }
 

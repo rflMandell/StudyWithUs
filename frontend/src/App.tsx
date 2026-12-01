@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { CommunitiesPage } from './pages/CommunitiesPage';
+import { ExploreCommunitiesPage } from './pages/ExploreCommunitiesPage';
 import { CommunityDetailPage } from './pages/CommunityDetailPage';
 import { PostDetailPage } from './pages/PostDetailPage';
 import { NotificationsPage } from './pages/NotificationsPage';
@@ -44,6 +45,14 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute>
                 <CommunitiesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/explore"
+            element={
+              <ProtectedRoute>
+                <ExploreCommunitiesPage />
               </ProtectedRoute>
             }
           />

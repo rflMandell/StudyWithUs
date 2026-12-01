@@ -1,15 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Search } from 'lucide-react';
+import { Globe, Lock, Search, Users } from 'lucide-react';
 import { userService } from '../services/userService';
+import { communityService } from '../services/communityService';
 import { UserSearchItem } from '../types/auth';
+import { Community } from '../types/community';
 import { useAuth } from '../hooks/useAuth';
 
 export const UserSearchBar: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<UserSearchItem[]>([]);
+  const [userResults, setUserResults] = useState<UserSearchItem[]>([]);
+  const [communityResults, setCommunityResults] = useState<Community[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,7 +41,8 @@ export const UserSearchBar: React.FC = () => {
   useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
-      setResults([]);
+      setUserResults([]);
+      setCommunityResults([]);
       setIsLoading(false);
       setIsOpen(false);
       return;
@@ -50,13 +54,25 @@ export const UserSearchBar: React.FC = () => {
 
     const timer = setTimeout(async () => {
       try {
-        const data = await userService.searchUsers(trimmed);
+        const [usersRes, communitiesRes] = await Promise.allSettled([
+          userService.searchUsers(trimmed),
+          communityService.listCommunities({ search: trimmed, page: 0, size: 5 }),
+        ]);
+
         if (!cancelled) {
-          setResults(Array.isArray(data) ? data : []);
+          setUserResults(
+            usersRes.status === 'fulfilled' && Array.isArray(usersRes.value) ? usersRes.value : []
+          );
+          setCommunityResults(
+            communitiesRes.status === 'fulfilled' && Array.isArray(communitiesRes.value?.content)
+              ? communitiesRes.value.content
+              : []
+          );
         }
       } catch (err) {
         if (!cancelled) {
-          setResults([]);
+          setUserResults([]);
+          setCommunityResults([]);
         }
       } finally {
         if (!cancelled) {
@@ -71,16 +87,28 @@ export const UserSearchBar: React.FC = () => {
     };
   }, [query]);
 
-  const handleSelectUser = (item: UserSearchItem) => {
+  const resetSearch = () => {
     setIsOpen(false);
     setQuery('');
-    setResults([]);
+    setUserResults([]);
+    setCommunityResults([]);
+  };
+
+  const handleSelectUser = (item: UserSearchItem) => {
+    resetSearch();
     const targetPath = item.id === user?.id ? '/profile' : `/profile/${item.id}`;
     navigate(targetPath);
   };
 
+  const handleSelectCommunity = (comm: Community) => {
+    resetSearch();
+    navigate(`/communities/${comm.id}`);
+  };
+
+  const hasResults = communityResults.length > 0 || userResults.length > 0;
+
   return (
-    <div ref={containerRef} style={{ position: 'relative', minWidth: '220px', maxWidth: '300px', flex: '1 1 220px' }}>
+    <div ref={containerRef} style={{ position: 'relative', minWidth: '220px', maxWidth: '320px', flex: '1 1 220px' }}>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <Search
           size={15}
@@ -96,8 +124,8 @@ export const UserSearchBar: React.FC = () => {
               setIsOpen(true);
             }
           }}
-          placeholder="Buscar perfis por nome ou @..."
-          aria-label="Buscar perfis"
+          placeholder="Buscar perfis ou comunidades..."
+          aria-label="Buscar perfis ou comunidades"
           className="input"
           style={{
             width: '100%',
@@ -110,7 +138,7 @@ export const UserSearchBar: React.FC = () => {
       {isOpen && query.trim() && (
         <div
           role="listbox"
-          aria-label="Resultados da busca de perfis"
+          aria-label="Resultados da busca"
           style={{
             position: 'absolute',
             top: 'calc(100% + 0.35rem)',
@@ -121,85 +149,195 @@ export const UserSearchBar: React.FC = () => {
             borderRadius: '8px',
             boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
             zIndex: 50,
-            maxHeight: '320px',
+            maxHeight: '360px',
             overflowY: 'auto',
           }}
         >
           {isLoading ? (
             <div style={{ padding: '0.75rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              Buscando perfis...
+              Buscando...
             </div>
-          ) : results.length === 0 ? (
+          ) : !hasResults ? (
             <div style={{ padding: '0.75rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              Nenhum perfil encontrado.
+              Nenhum perfil ou comunidade encontrado.
             </div>
           ) : (
-            results.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="option"
-                onClick={() => handleSelectUser(item)}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.65rem',
-                  padding: '0.6rem 0.85rem',
-                  border: 'none',
-                  borderBottom: '1px solid var(--border)',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <div
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    backgroundColor: 'var(--primary-light)',
-                    color: 'var(--primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                  }}
-                >
-                  {item.avatarUrl ? (
-                    <img
-                      src={item.avatarUrl}
-                      alt={item.name}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    item.name.charAt(0).toUpperCase()
-                  )}
-                </div>
-
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <span
+            <>
+              {communityResults.length > 0 && (
+                <div>
+                  <div
+                    style={{
+                      padding: '0.45rem 0.85rem',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      color: 'var(--text-muted)',
+                      backgroundColor: 'var(--bg-secondary)',
+                      borderBottom: '1px solid var(--border)',
+                    }}
+                  >
+                    Comunidades
+                  </div>
+                  {communityResults.map((comm) => (
+                    <button
+                      key={`comm-${comm.id}`}
+                      type="button"
+                      role="option"
+                      onClick={() => handleSelectCommunity(comm)}
                       style={{
-                        fontWeight: 600,
-                        fontSize: '0.875rem',
-                        color: 'var(--text-main)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        padding: '0.6rem 0.85rem',
+                        border: 'none',
+                        borderBottom: '1px solid var(--border)',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        textAlign: 'left',
                       }}
                     >
-                      {item.name}
-                    </span>
-                    {item.isPrivate && <Lock size={12} color="var(--text-muted)" aria-label="Perfil privado" />}
-                  </div>
-                  <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>@{item.username}</div>
+                      <div
+                        style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '8px',
+                          backgroundColor: 'var(--primary-light)',
+                          color: 'var(--primary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          overflow: 'hidden',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {comm.imageUrl ? (
+                          <img
+                            src={comm.imageUrl}
+                            alt={comm.name}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        ) : (
+                          <Users size={16} />
+                        )}
+                      </div>
+
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <span
+                            style={{
+                              fontWeight: 600,
+                              fontSize: '0.875rem',
+                              color: 'var(--text-main)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {comm.name}
+                          </span>
+                          {comm.visibility === 'PRIVATE' ? (
+                            <Lock size={12} color="var(--text-muted)" aria-label="Comunidade privada" />
+                          ) : (
+                            <Globe size={12} color="var(--text-muted)" aria-label="Comunidade pública" />
+                          )}
+                        </div>
+                        <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>
+                          {comm.visibility === 'PUBLIC' ? 'Pública' : 'Privada'} • {comm.membersCount}{' '}
+                          {comm.membersCount === 1 ? 'membro' : 'membros'}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-              </button>
-            ))
+              )}
+
+              {userResults.length > 0 && (
+                <div>
+                  <div
+                    style={{
+                      padding: '0.45rem 0.85rem',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      color: 'var(--text-muted)',
+                      backgroundColor: 'var(--bg-secondary)',
+                      borderBottom: '1px solid var(--border)',
+                    }}
+                  >
+                    Perfis
+                  </div>
+                  {userResults.map((item) => (
+                    <button
+                      key={`user-${item.id}`}
+                      type="button"
+                      role="option"
+                      onClick={() => handleSelectUser(item)}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        padding: '0.6rem 0.85rem',
+                        border: 'none',
+                        borderBottom: '1px solid var(--border)',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--primary-light)',
+                          color: 'var(--primary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 700,
+                          fontSize: '0.85rem',
+                          overflow: 'hidden',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.avatarUrl ? (
+                          <img
+                            src={item.avatarUrl}
+                            alt={item.name}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        ) : (
+                          item.name.charAt(0).toUpperCase()
+                        )}
+                      </div>
+
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <span
+                            style={{
+                              fontWeight: 600,
+                              fontSize: '0.875rem',
+                              color: 'var(--text-main)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {item.name}
+                          </span>
+                          {item.isPrivate && <Lock size={12} color="var(--text-muted)" aria-label="Perfil privado" />}
+                        </div>
+                        <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>@{item.username}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

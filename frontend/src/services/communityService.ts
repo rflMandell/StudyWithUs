@@ -4,6 +4,7 @@ import {
   CommunityJoinRequest,
   CommunityMember,
   CommunityRole,
+  CommunitySearchParams,
   CreateCommunityData,
   JoinRequestStatus,
   PagedResponse,
@@ -11,20 +12,55 @@ import {
 } from '../types/community';
 
 export const communityService = {
-  async listCommunities(search?: string, page = 0, size = 20): Promise<PagedResponse<Community>> {
+  async listCommunities(
+    paramsOrSearch?: string | CommunitySearchParams,
+    page = 0,
+    size = 20
+  ): Promise<PagedResponse<Community>> {
     const params: Record<string, unknown> = { page, size };
-    if (search && search.trim()) {
-      params.search = search.trim();
+
+    if (typeof paramsOrSearch === 'string') {
+      if (paramsOrSearch.trim()) {
+        params.search = paramsOrSearch.trim();
+      }
+    } else if (paramsOrSearch) {
+      params.page = paramsOrSearch.page ?? page;
+      params.size = paramsOrSearch.size ?? size;
+      if (paramsOrSearch.search && paramsOrSearch.search.trim()) {
+        params.search = paramsOrSearch.search.trim();
+      }
+      if (paramsOrSearch.visibility && paramsOrSearch.visibility !== 'ALL') {
+        params.visibility = paramsOrSearch.visibility;
+      }
+      if (paramsOrSearch.rankingType && paramsOrSearch.rankingType !== 'ALL') {
+        params.rankingType = paramsOrSearch.rankingType;
+      }
+      if (paramsOrSearch.membership && paramsOrSearch.membership !== 'ALL') {
+        params.membership = paramsOrSearch.membership;
+      }
+      if (paramsOrSearch.sort) {
+        params.sort = paramsOrSearch.sort;
+      }
     }
+
     const response = await api.get<PagedResponse<Community>>('/communities', { params });
     return response.data;
   },
 
+  async listMyCommunitiesPage(search?: string, page = 0, size = 20): Promise<PagedResponse<Community>> {
+    const params: Record<string, unknown> = { page, size };
+    if (search && search.trim()) {
+      params.search = search.trim();
+    }
+    const response = await api.get<PagedResponse<Community>>('/communities/me', { params });
+    return response.data;
+  },
+
   async listMyCommunities(): Promise<Community[]> {
-    const response = await api.get<PagedResponse<Community>>('/communities', {
+    const response = await api.get<PagedResponse<Community>>('/communities/me', {
       params: { page: 0, size: 50 },
     });
-    return response.data.content.filter((community) => Boolean(community.currentUserRole));
+    return response.data.content;
   },
 
   async getCommunityDetails(communityId: string): Promise<Community> {

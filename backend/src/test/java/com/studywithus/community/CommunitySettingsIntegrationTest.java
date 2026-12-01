@@ -290,12 +290,14 @@ class CommunitySettingsIntegrationTest {
         // Switching PUBLIC -> PRIVATE hides community from public listing and blocks direct join
         mockMvc.perform(get("/api/v1/communities")
                         .header("Authorization", "Bearer " + outsiderToken)
+                        .param("visibility", "PUBLIC")
                         .param("search", "Settings Study Group Updated"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
 
         mockMvc.perform(get("/api/v1/communities")
                         .header("Authorization", "Bearer " + outsiderToken)
+                        .param("visibility", "PUBLIC")
                         .param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", not(hasItem(communityId.toString()))));

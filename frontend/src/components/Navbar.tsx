@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Award, User as UserIcon, Users, ShieldCheck, Settings, Bell } from 'lucide-react';
+import { BookOpen, Award, User as UserIcon, Users, Compass, ShieldCheck, Settings, Bell } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { isAdminRole } from '../services/adminService';
@@ -45,6 +45,20 @@ export const Navbar: React.FC = () => {
               >
                 <Users size={16} />
                 <span>Comunidades</span>
+              </Link>
+              <Link
+                to="/explore"
+                style={{
+                  fontWeight: 500,
+                  fontSize: '0.925rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  color: location.pathname.startsWith('/explore') ? 'var(--primary)' : 'var(--text-muted)',
+                }}
+              >
+                <Compass size={16} />
+                <span>Explorar</span>
               </Link>
               <Link
                 to="/profile"
