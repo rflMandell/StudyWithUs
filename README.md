@@ -8,19 +8,19 @@
 
 ### Backend
 - **Linguagem & Framework**: Java 21 LTS, Spring Boot 3.3.4
-- **Segurança**: Spring Security com JWT stateless, refresh tokens rotativos e BCrypt
-- **Persistência**: PostgreSQL 16 com migrações versionadas via Flyway (`db/migration/V1__initial_schema.sql` até `V7__study_analytics.sql`)
+- **Segurança**: Spring Security com JWT stateless, refresh tokens rotativos, BCrypt, RBAC global (`USER`, `SUPPORT`, `ADMIN`, `SUPER_ADMIN`), sessões administrativas endurecidas (TTL reduzido e verificação de conta ativa) e 2FA/TOTP (RFC 6238)
+- **Persistência**: PostgreSQL 16 com migrações versionadas via Flyway (`db/migration/V1__initial_schema.sql` até `V17__add_user_banner_url.sql`)
 - **Cache, Feeds & Rate Limiting**: Redis 7 com timelines materializadas (fan-out assíncrono), leaderboards de ligas, compressão de cache e fallback resiliente para PostgreSQL / memória
-- **Armazenamento de Mídia**: Object Storage compatível com S3 (MinIO via AWS SDK v2) ativo por padrão em desenvolvimento local e produção, com política de leitura pública automática, validação de MIME real (magic bytes), URLs pré-assinadas e *Circuit Breaker* (fallback `local` apenas para suítes de testes automatizados)
+- **Armazenamento de Mídia**: Object Storage compatível com S3 (MinIO via AWS SDK v2) ativo por padrão em desenvolvimento local e produção, com conversão automática de imagens para **WebP**, política de leitura pública automática, validação de MIME real (magic bytes), URLs pré-assinadas e *Circuit Breaker* (fallback `local` apenas para suítes de testes automatizados)
 - **Realtime**: Server-Sent Events (SSE) via `SseEmitter` com heartbeat periódico e auto-reconnect
 - **Arquitetura**: Clean/Hexagonal Architecture (`Presentation` $\to$ `Application` $\to$ `Domain` $\leftarrow$ `Infrastructure`) validada com ArchUnit
-- **Observabilidade**: Spring Boot Actuator com métricas Micrometer, health checks detalhados, `X-Trace-Id` distribuído e templates para Prometheus/Grafana (`docs/observability/`)
+- **Observabilidade & Auditoria**: Spring Boot Actuator com métricas Micrometer, health checks detalhados, `X-Trace-Id` distribuído, logs centralizados em JSON (`system_logs`) com ingestão assíncrona, mascaramento de dados sensíveis e política de retenção configurável, logs de auditoria administrativa imutáveis e templates para Prometheus/Grafana (`docs/observability/`)
 
 ### Frontend
 - **Framework**: React 18, Vite, TypeScript
-- **Estilização**: CSS Modules / Modern Design System com Lucide React
-- **Navegação**: React Router DOM v6
-- **Realtime**: Conexão resiliente nativa com SSE e toasts automáticos contextuais
+- **Estilização & UI**: Design System roxo/lilás com temas claro e escuro, tipografia Plus Jakarta Sans & Inter, layout responsivo de 3 colunas com sidebar vertical (`AppShell` + `Navbar`), modais de edição/configuração, lightbox de imagens e ícones Lucide React
+- **Navegação**: React Router DOM v6 (incluindo rotas protegidas de usuário e backoffice `/admin`)
+- **Realtime**: Conexão resiliente nativa com SSE, toasts automáticos contextuais e banner sticky de novos posts no feed
 
 ### Infraestrutura & Deploy
 - **Containers**: Docker multi-stage builds para backend e frontend
@@ -31,11 +31,13 @@
 
 ## Principais Módulos & Funcionalidades
 
-- **Identidade & Comunidades**: Autenticação JWT, perfis, criação de comunidades e controle de acesso contextual (`OWNER`, `ADMIN`, `MODERATOR`, `MEMBER`).
-- **Check-ins & Social**: Registro de sessões de estudo com idempotência, upload direto de imagens via anexo para S3 (sem colagem de URLs), comentários e feed materializado em Redis.
+- **Identidade, Privacidade & Perfis**: Autenticação JWT, perfis com avatar e banner customizados (com visualização em tela cheia via *lightbox* e modal de edição), busca de usuários, sistema de seguidores com solicitações e regras de privacidade, além da página de Configurações (`/settings`) para privacidade, ciclo de vida/desativação de conta, tema (claro/escuro) e políticas legais.
+- **Comunidades & Exploração**: Criação de comunidades com banner e modal de configurações, controle de acesso contextual (`OWNER`, `ADMIN`, `MODERATOR`, `MEMBER`), página de Exploração (`/explore`) e Minhas Comunidades (`/communities`) com filtros e busca integrada na sidebar.
+- **Check-ins, Posts & Social**: Registro de sessões de estudo em comunidades (com idempotência) e **posts independentes (standalone)** fora de comunidades, compositor inline no feed, subfeeds (`For you`, comunidades, `+`), banner sticky de novos posts, upload direto de imagens convertidas para WebP em S3, curtidas em posts e comentários, respostas em comentários (*replies*), página dedicada de post (`/posts/:postId`) e feed unificado materializado em Redis.
 - **Gamificação Avançada**: Pontuação, streaks, catálogo de badges por eventos, sistema de XP/níveis com cosméticos, desafios comunitários e ligas semanais competitivas em pools de até 30 usuários.
 - **Analytics de Estudo**: Resumos de atividade, heatmap diário e distribuição por matéria/assunto.
-- **Notificações, Moderação & Assinaturas**: Notificações in-app com preferências e alertas em tempo real, fila de moderação com trilha de auditoria e modelo freemium/premium com processamento de webhooks.
+- **Notificações, Moderação & Assinaturas**: Notificações in-app com página dedicada (`/notifications`), preferências e alertas em tempo real, fila de moderação com trilha de auditoria e modelo freemium/premium com processamento de webhooks.
+- **Painel Administrativo (`/admin`)**: Backoffice protegido por RBAC global e 2FA/TOTP com visão geral da plataforma (`/admin`), gestão 360° de contas e ações auditadas (`/admin/users`), diagnósticos de infraestrutura e sistema (`/admin/system`), visualizador de logs centralizados com timeline por `traceId` (`/admin/logs`) e auditoria administrativa imutável com exportação e visualizador de diff (`/admin/audit`).
 
 ---
 
@@ -108,8 +110,8 @@ cd backend
 ./mvnw test
 ```
 
-### Frontend (23 testes)
-Inclui testes de componentes, autenticação, comentários, paginação por cursor e notificações em tempo real com Vitest:
+### Frontend (114 testes em 26 arquivos)
+Inclui testes de componentes, autenticação, privacidade e seguidores, comentários/respostas, posts standalone, subfeeds, paginação por cursor, modais/lightbox, notificações em tempo real e fluxos E2E do painel `/admin` com Vitest:
 ```bash
 cd frontend
 npm test -- --run
@@ -161,7 +163,7 @@ O script executa automaticamente:
 
 ## Segurança & Rate Limiting
 
-- **Proteção contra Brute Force**: Rate limiting de 20 requisições/minuto no endpoint de login e 15 requisições/minuto no registro por endereço IP, retornando HTTP `429 Too Many Requests` com header `Retry-After: 60`.
-- **Resiliência & Mídia**: Validação de arquivos de mídia, URLs pré-assinadas com expiração configurável e *Circuit Breaker* na camada de armazenamento.
-- **Rastreabilidade**: Todas as requisições geram ou propagam um `X-Trace-Id` que acompanha os logs estruturados no MDC (`traceId`).
-- **Controle de Acesso (RBAC)**: Permissões contextuais por comunidade (`OWNER`, `ADMIN`, `MODERATOR`, `MEMBER`).
+- **Proteção contra Brute Force & Admin**: Rate limiting de 20 requisições/minuto no endpoint de login, 15 requisições/minuto no registro e 60 requisições/minuto nas rotas administrativas (`/api/v1/admin/**`) por endereço IP, retornando HTTP `429 Too Many Requests` com header `Retry-After: 60`.
+- **RBAC Global & 2FA**: Permissões contextuais por comunidade (`OWNER`, `ADMIN`, `MODERATOR`, `MEMBER`) combinadas com RBAC global (`USER`, `SUPPORT`, `ADMIN`, `SUPER_ADMIN`), política *deny-by-default* nas rotas `/api/v1/admin/**`, sessões admin de TTL reduzido e autenticação 2FA/TOTP (RFC 6238).
+- **Resiliência, Mídia & Privacidade nos Logs**: Validação de arquivos de mídia com conversão para WebP, URLs pré-assinadas com expiração configurável, *Circuit Breaker* na camada de armazenamento e mascaramento automático de tokens, JWTs e senhas nos logs centralizados.
+- **Rastreabilidade**: Todas as requisições geram ou propagam um `X-Trace-Id` que acompanha os logs estruturados no MDC (`traceId`) e os logs centralizados no banco.
