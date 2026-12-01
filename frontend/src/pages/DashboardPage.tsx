@@ -1,9 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Award, School, Sparkles, CheckCircle2, History, ArrowUpRight, ArrowDownLeft, Clock, PenSquare } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  Award,
+  School,
+  CheckCircle2,
+  History,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Clock,
+  Crown,
+} from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
 import { ActivityFeed } from '../components/ActivityFeed';
 import { CreatePostModal } from '../components/CreatePostModal';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { PointTransaction, UserPointsSummary } from '../types/points';
 import { pointsService } from '../services/pointsService';
 
@@ -42,78 +53,323 @@ export const DashboardPage: React.FC = () => {
 
   if (!user) return null;
 
-  return (
-    <div>
-      <Navbar />
-      <main className="container">
+  const currentPointsValue = pointsSummary?.currentPoints ?? user.lifetimePoints;
+  const lifetimePointsValue = pointsSummary?.lifetimePoints ?? user.lifetimePoints;
+  const milestoneProgress = isLoadingPoints
+    ? 0
+    : currentPointsValue <= 0
+    ? 0
+    : currentPointsValue % 100 === 0
+    ? 100
+    : currentPointsValue % 100;
+
+  const rightWidgets = (
+    <div className="widget-stack">
+      <UserSearchBar />
+
+      <div className="widget-premium">
         <div
           style={{
-            marginBottom: '2rem',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem',
+            gap: '0.5rem',
+            marginBottom: '0.45rem',
           }}
         >
-          <div>
-            <h1 style={{ fontSize: '2rem', fontWeight: 700, letterSpacing: '-0.025em' }}>
-              Olá, {user.name}! 👋
-            </h1>
-            <p style={{ color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-              Bem-vindo(a) ao StudyWithUs. Sua consistência acadêmica começa aqui.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsCreatePostOpen(true)}
-            className="btn btn-primary"
-            style={{ width: 'auto', padding: '0.65rem 1.25rem', gap: '0.5rem' }}
-          >
-            <PenSquare size={18} />
-            <span>Novo Post</span>
-          </button>
+          <Crown size={18} />
+          <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
+            Seja Premium
+          </h3>
+        </div>
+        <p
+          style={{
+            fontSize: '0.84rem',
+            lineHeight: 1.45,
+            color: 'rgba(255, 255, 255, 0.9)',
+            marginBottom: '0.85rem',
+          }}
+        >
+          Desbloqueie análises avançadas, selos exclusivos e metas ilimitadas.
+        </p>
+        <Link to="/settings" className="widget-premium-cta">
+          <span>Conhecer planos</span>
+          <ArrowUpRight size={14} />
+        </Link>
+      </div>
+
+      <div className="widget-card">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            marginBottom: '0.6rem',
+          }}
+        >
+          <Award size={19} color="var(--primary)" />
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Pontuação Atual</h3>
         </div>
 
-        <div className="grid-cards" style={{ marginBottom: '2rem' }}>
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--primary)', marginBottom: '0.5rem' }}>
-              <Award size={22} />
-              <h3>Pontuação Atual</h3>
-            </div>
-            <p style={{ fontSize: '2.25rem', fontWeight: 700, color: 'var(--primary)' }}>
-              {isLoadingPoints ? '...' : (pointsSummary?.currentPoints ?? user.lifetimePoints)}{' '}
-              <span style={{ fontSize: '1rem', fontWeight: 500, color: 'var(--text-muted)' }}>pontos</span>
-            </p>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
-              Total vitalício acumulado: {isLoadingPoints ? '...' : (pointsSummary?.lifetimePoints ?? user.lifetimePoints)} pts
-            </p>
-          </div>
+        <p
+          className="tabular-nums font-display"
+          style={{
+            fontSize: '1.85rem',
+            fontWeight: 800,
+            color: 'var(--primary)',
+            lineHeight: 1.1,
+            letterSpacing: '-0.025em',
+          }}
+        >
+          {isLoadingPoints ? '...' : currentPointsValue}{' '}
+          <span
+            style={{
+              fontSize: '0.9rem',
+              fontWeight: 500,
+              color: 'var(--text-muted)',
+              letterSpacing: 0,
+            }}
+          >
+            pontos
+          </span>
+        </p>
 
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#0284c7', marginBottom: '0.5rem' }}>
-              <School size={22} />
-              <h3>Dados Acadêmicos</h3>
-            </div>
-            <p style={{ fontWeight: 600 }}>{user.institution || 'Instituição não informada'}</p>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>{user.course || 'Curso não informado'}</p>
-            <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#16a34a', fontSize: '0.85rem', fontWeight: 500 }}>
-              <CheckCircle2 size={16} />
-              <span>Conta Verificada e Ativa</span>
-            </div>
-          </div>
+        <p
+          className="tabular-nums"
+          style={{
+            fontSize: '0.82rem',
+            color: 'var(--text-muted)',
+            marginTop: '0.4rem',
+          }}
+        >
+          Total vitalício acumulado: {isLoadingPoints ? '...' : lifetimePointsValue} pts
+        </p>
 
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#d97706', marginBottom: '0.5rem' }}>
-              <Sparkles size={22} />
-              <h3>Como pontuar</h3>
-            </div>
-            <ul style={{ listStyle: 'none', fontSize: '0.9rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-              <li>• Realize check-ins diários (+10 pts)</li>
-              <li>• Mantenha sequências de estudo (Streaks)</li>
-              <li>• Conclua desafios de comunidades acadêmicas</li>
-            </ul>
+        <div
+          aria-hidden="true"
+          style={{
+            marginTop: '0.75rem',
+            height: '7px',
+            width: '100%',
+            borderRadius: 'var(--radius-pill)',
+            background: 'var(--lavender-soft)',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              height: '100%',
+              width: `${milestoneProgress}%`,
+              borderRadius: 'var(--radius-pill)',
+              background: 'var(--gradient-brand)',
+              transition: 'width 240ms var(--ease-out)',
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="widget-card">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            marginBottom: '0.6rem',
+          }}
+        >
+          <School size={19} color="var(--lilac)" />
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>Dados Acadêmicos</h3>
+        </div>
+
+        <p style={{ fontWeight: 600, fontSize: '0.925rem', color: 'var(--text-main)' }}>
+          {user.institution || 'Instituição não informada'}
+        </p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.15rem' }}>
+          {user.course || 'Curso não informado'}
+        </p>
+
+        <div
+          style={{
+            marginTop: '0.75rem',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            padding: '0.28rem 0.65rem',
+            borderRadius: 'var(--radius-pill)',
+            backgroundColor: 'var(--success-light)',
+            color: 'var(--success)',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+          }}
+        >
+          <CheckCircle2 size={15} />
+          <span>Conta Verificada e Ativa</span>
+        </div>
+      </div>
+
+      <div className="widget-card">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            marginBottom: '0.85rem',
+          }}
+        >
+          <History size={18} color="var(--primary)" />
+          <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>Extrato de Pontos</h2>
+        </div>
+
+        {isLoadingPoints ? (
+          <p
+            style={{
+              color: 'var(--text-muted)',
+              fontSize: '0.85rem',
+              textAlign: 'center',
+              padding: '1rem 0',
+            }}
+          >
+            Carregando histórico de transações...
+          </p>
+        ) : transactions.length === 0 ? (
+          <p
+            style={{
+              color: 'var(--text-muted)',
+              fontSize: '0.85rem',
+              textAlign: 'center',
+              padding: '1rem 0',
+            }}
+          >
+            Nenhuma transação de pontos registrada ainda. Faça um check-in em uma comunidade para pontuar!
+          </p>
+        ) : (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.55rem',
+              maxHeight: '280px',
+              overflowY: 'auto',
+              paddingRight: '0.15rem',
+            }}
+          >
+            {transactions.map((tx) => {
+              const isPositive = tx.amount > 0;
+
+              return (
+                <div
+                  key={tx.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.65rem',
+                    padding: '0.6rem 0.75rem',
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderRadius: 'var(--radius)',
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: '30px',
+                        height: '30px',
+                        borderRadius: '50%',
+                        backgroundColor: isPositive ? 'var(--success-light)' : 'var(--danger-light)',
+                        color: isPositive ? 'var(--success)' : 'var(--danger)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {isPositive ? <ArrowUpRight size={15} /> : <ArrowDownLeft size={15} />}
+                    </div>
+
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontWeight: 600,
+                            fontSize: '0.83rem',
+                            color: 'var(--text-main)',
+                          }}
+                        >
+                          {tx.type === 'CHECKIN'
+                            ? 'Check-in Realizado'
+                            : tx.type === 'REVERSAL'
+                            ? 'Estorno de Check-in'
+                            : tx.type}
+                        </span>
+                        {tx.reversedAt && (
+                          <span
+                            style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              color: 'var(--warning-text)',
+                              backgroundColor: 'var(--warning-light)',
+                              padding: '0.1rem 0.35rem',
+                              borderRadius: 'var(--radius-sm)',
+                            }}
+                          >
+                            Estornado
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        style={{
+                          fontSize: '0.74rem',
+                          color: 'var(--text-muted)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          marginTop: '0.1rem',
+                        }}
+                      >
+                        <Clock size={11} />
+                        {new Date(tx.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                        color: isPositive ? 'var(--success)' : 'var(--danger)',
+                      }}
+                    >
+                      {isPositive ? `+${tx.amount}` : tx.amount} pts
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <AppShell
+        feedMode
+        onOpenCreatePost={() => setIsCreatePostOpen(true)}
+        rightSidebar={rightWidgets}
+      >
+        <div
+          style={{
+            padding: '1.1rem 0 0.9rem',
+            borderBottom: '1px solid var(--border)',
+          }}
+        >
+          <h1 style={{ fontSize: '1.45rem', fontWeight: 800 }}>Olá, {user.name}! 👋</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '0.2rem' }}>
+            Sua consistência acadêmica começa aqui.
+          </p>
         </div>
 
         <ActivityFeed
@@ -122,108 +378,13 @@ export const DashboardPage: React.FC = () => {
             await Promise.all([fetchPoints(), refreshUser?.()]);
           }}
         />
+      </AppShell>
 
-        <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
-            <History size={20} color="var(--primary)" />
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Extrato de Pontos</h2>
-          </div>
-
-          {isLoadingPoints ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '1.5rem 0' }}>
-              Carregando histórico de transações...
-            </p>
-          ) : transactions.length === 0 ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '1.5rem 0' }}>
-              Nenhuma transação de pontos registrada ainda. Faça um check-in em uma comunidade para pontuar!
-            </p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {transactions.map((tx) => {
-                const isPositive = tx.amount > 0;
-
-                return (
-                  <div
-                    key={tx.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.75rem 1rem',
-                      backgroundColor: 'var(--bg-main)',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <div
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '50%',
-                          backgroundColor: isPositive ? '#ecfdf5' : '#fef2f2',
-                          color: isPositive ? '#059669' : '#dc2626',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        {isPositive ? <ArrowUpRight size={18} /> : <ArrowDownLeft size={18} />}
-                      </div>
-
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>
-                            {tx.type === 'CHECKIN'
-                              ? 'Check-in Realizado'
-                              : tx.type === 'REVERSAL'
-                              ? 'Estorno de Check-in'
-                              : tx.type}
-                          </span>
-                          {tx.reversedAt && (
-                            <span
-                              style={{
-                                fontSize: '0.75rem',
-                                color: '#b45309',
-                                backgroundColor: '#fef3c7',
-                                padding: '0.15rem 0.4rem',
-                                borderRadius: '4px',
-                              }}
-                            >
-                              Estornado
-                            </span>
-                          )}
-                        </div>
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <Clock size={12} />
-                          {new Date(tx.createdAt).toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div style={{ textAlign: 'right' }}>
-                      <span
-                        style={{
-                          fontWeight: 700,
-                          fontSize: '1.05rem',
-                          color: isPositive ? '#059669' : '#dc2626',
-                        }}
-                      >
-                        {isPositive ? `+${tx.amount}` : tx.amount} pts
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </main>
       <CreatePostModal
         isOpen={isCreatePostOpen}
         onClose={() => setIsCreatePostOpen(false)}
         onCreated={handlePostCreated}
       />
-    </div>
+    </>
   );
 };

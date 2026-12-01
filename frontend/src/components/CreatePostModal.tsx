@@ -120,28 +120,11 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
       aria-modal="true"
       aria-label="Novo Post"
       onClick={handleClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        zIndex: 1000,
-      }}
+      className="modal-backdrop"
     >
       <div
-        className="card"
+        className="modal-panel"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '540px',
-          backgroundColor: 'var(--bg-card)',
-          padding: '1.5rem',
-          borderRadius: '12px',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
-        }}
       >
         <div
           style={{
@@ -151,24 +134,18 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
             marginBottom: '1rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             <PenSquare size={20} color="var(--primary)" />
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 600 }}>Novo Post</h2>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main)' }}>Novo Post</h2>
           </div>
           <button
             type="button"
             onClick={handleClose}
             disabled={isSubmitting}
             aria-label="Fechar modal"
+            className="btn btn-ghost"
             style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0.25rem',
+              padding: '0.35rem',
             }}
           >
             <X size={20} />
@@ -185,18 +162,22 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             disabled={isSubmitting}
-            style={{ resize: 'vertical', marginBottom: '0.75rem' }}
+            style={{
+              resize: 'vertical',
+              marginBottom: '0.85rem',
+              backgroundColor: 'var(--bg-secondary)',
+            }}
           />
 
           {previewUrl && (
-            <div style={{ marginBottom: '0.75rem', position: 'relative', display: 'inline-block' }}>
+            <div style={{ marginBottom: '0.85rem', position: 'relative', display: 'inline-block' }}>
               <img
                 src={previewUrl}
                 alt="Pré-visualização do post"
                 style={{
                   maxHeight: '220px',
                   maxWidth: '100%',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius)',
                   border: '1px solid var(--border)',
                   objectFit: 'cover',
                   display: 'block',
@@ -215,7 +196,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
                   width: '26px',
                   height: '26px',
                   borderRadius: '50%',
-                  backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                  backgroundColor: 'rgba(18, 13, 29, 0.78)',
                   color: '#ffffff',
                   border: 'none',
                   display: 'flex',
@@ -243,7 +224,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '0.5rem',
-              marginBottom: '0.75rem',
+              marginBottom: '0.9rem',
               fontSize: '0.9rem',
               color: 'var(--text-main)',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
@@ -267,7 +248,8 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: '0.75rem',
-              marginTop: '0.5rem',
+              paddingTop: '0.75rem',
+              borderTop: '1px solid var(--border)',
             }}
           >
             <button
@@ -275,7 +257,19 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({
               onClick={() => (selectedFile ? clearSelectedFile() : fileInputRef.current?.click())}
               disabled={isSubmitting}
               className="btn btn-secondary"
-              style={{ width: 'auto', padding: '0.45rem 0.85rem', fontSize: '0.85rem', gap: '0.35rem' }}
+              style={{
+                width: 'auto',
+                padding: '0.45rem 0.9rem',
+                fontSize: '0.85rem',
+                gap: '0.35rem',
+                ...(selectedFile
+                  ? {}
+                  : {
+                      color: 'var(--primary)',
+                      backgroundColor: 'var(--primary-light)',
+                      borderColor: 'var(--lavender-soft)',
+                    }),
+              }}
             >
               <Image size={16} />
               <span>{selectedFile ? 'Remover Foto' : 'Anexar Foto'}</span>

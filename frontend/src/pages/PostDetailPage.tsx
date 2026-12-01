@@ -6,7 +6,8 @@ import { Community } from '../types/community';
 import { checkinService } from '../services/checkinService';
 import { communityService } from '../services/communityService';
 import { useAuth } from '../hooks/useAuth';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { AlertError } from '../components/AlertError';
 import { CommentSection } from '../components/CommentSection';
 import { CommunityMiniProfile } from '../components/CommunityMiniProfile';
@@ -109,9 +110,8 @@ export const PostDetailPage: React.FC = () => {
   const canDelete = Boolean(post && user?.id && user.id === post.userId);
 
   return (
-    <div>
-      <Navbar />
-      <main className="container" style={{ maxWidth: '760px' }}>
+    <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+      <div className="container" style={{ maxWidth: '760px' }}>
         <button
           type="button"
           onClick={handleGoBack}
@@ -365,7 +365,7 @@ export const PostDetailPage: React.FC = () => {
             </article>
           </div>
         ) : null}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };

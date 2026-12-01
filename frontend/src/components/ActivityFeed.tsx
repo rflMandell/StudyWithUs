@@ -18,6 +18,7 @@ interface ActivityFeedProps {
 }
 
 const DEFAULT_POLL_INTERVAL_MS = 30_000;
+const STAGGER_DELAYS = ['0ms', '40ms', '70ms', '95ms'] as const;
 
 export const ActivityFeed: React.FC<ActivityFeedProps> = ({
   refreshKey = 0,
@@ -154,126 +155,82 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
   const activeCommunity = myCommunities.find((c) => c.id === activeFeed) || null;
 
   return (
-    <div className="card" style={{ marginBottom: '2rem' }}>
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Newspaper size={22} color="var(--primary)" />
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Feed de Atividades</h2>
-        </div>
-        <button
-          onClick={loadInitialFeed}
-          disabled={isLoading}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            fontSize: '0.85rem',
-          }}
-          title="Atualizar feed"
-        >
-          <RefreshCw size={14} className={isLoading ? 'spin' : ''} />
-          <span>Atualizar</span>
-        </button>
-      </div>
-
-      {/* Subfeed selector list inside the feed box */}
-      <div
-        role="tablist"
-        aria-label="Subfeeds"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          flexWrap: 'wrap',
-          paddingBottom: '0.9rem',
-          marginBottom: '1rem',
-          borderBottom: '1px solid var(--border)',
-        }}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeFeed === 'for-you'}
-          onClick={() => setActiveFeed('for-you')}
-          style={{
-            padding: '0.45rem 0.9rem',
-            borderRadius: '9999px',
-            border: activeFeed === 'for-you' ? '1px solid var(--primary)' : '1px solid var(--border)',
-            backgroundColor: activeFeed === 'for-you' ? 'var(--primary)' : 'var(--bg-secondary)',
-            color: activeFeed === 'for-you' ? '#ffffff' : 'var(--text-main)',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          For you
-        </button>
-
-        {visibleCommunities.map((community) => {
-          const isSelected = activeFeed === community.id;
-          return (
-            <button
-              key={community.id}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => setActiveFeed(community.id)}
-              style={{
-                padding: '0.45rem 0.9rem',
-                borderRadius: '9999px',
-                border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border)',
-                backgroundColor: isSelected ? 'var(--primary)' : 'var(--bg-secondary)',
-                color: isSelected ? '#ffffff' : 'var(--text-main)',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-              }}
-            >
-              <Users size={13} />
-              <span>{community.name}</span>
-            </button>
-          );
-        })}
-
-        {hasMoreCommunities && (
-          <Link
-            to="/communities"
-            aria-label="Ver todas as comunidades"
-            title="Ver todas as comunidades"
+    <div className="feed-shell">
+      {/* Sticky translucent top bar */}
+      <div className="feed-tabs-bar">
+        <div className="feed-tabs-header">
+          <h2
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '9999px',
-              border: '1px solid var(--border)',
-              backgroundColor: 'var(--bg-secondary)',
-              color: 'var(--text-main)',
-              display: 'inline-flex',
+              fontSize: '1.15rem',
+              fontWeight: 700,
+              display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              textDecoration: 'none',
+              gap: '0.5rem',
+              color: 'var(--text-main)',
             }}
           >
-            <Plus size={16} />
-          </Link>
-        )}
+            <Newspaper size={19} color="var(--primary)" />
+            Feed de Atividades
+          </h2>
+          <button
+            type="button"
+            onClick={loadInitialFeed}
+            disabled={isLoading}
+            className="btn btn-ghost"
+            style={{
+              fontSize: '0.84rem',
+              gap: '0.35rem',
+            }}
+            title="Atualizar feed"
+          >
+            <RefreshCw size={14} className={isLoading ? 'spin' : ''} />
+            <span>Atualizar</span>
+          </button>
+        </div>
+
+        {/* Subfeed selector list */}
+        <div role="tablist" aria-label="Subfeeds" className="feed-tabs-list">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeFeed === 'for-you'}
+            onClick={() => setActiveFeed('for-you')}
+            className={activeFeed === 'for-you' ? 'feed-tab feed-tab--active' : 'feed-tab'}
+          >
+            For you
+          </button>
+
+          {visibleCommunities.map((community) => {
+            const isSelected = activeFeed === community.id;
+            return (
+              <button
+                key={community.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveFeed(community.id)}
+                className={isSelected ? 'feed-tab feed-tab--active' : 'feed-tab'}
+              >
+                <Users size={13} />
+                <span>{community.name}</span>
+              </button>
+            );
+          })}
+
+          {hasMoreCommunities && (
+            <Link
+              to="/communities"
+              aria-label="Ver todas as comunidades"
+              title="Ver todas as comunidades"
+              className="feed-tab-plus"
+            >
+              <Plus size={16} />
+            </Link>
+          )}
+        </div>
       </div>
 
-      {/* Inline post composer at the top of the feed (non-sticky) */}
+      {/* Inline post composer directly below feed-tabs-bar (non-sticky) */}
       <FeedPostComposer
         communityId={activeCommunity?.id ?? null}
         communityName={activeCommunity?.name ?? null}
@@ -286,7 +243,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
           data-testid="new-posts-banner"
           style={{
             position: 'sticky',
-            top: '1rem',
+            top: '5.5rem',
             zIndex: 20,
             display: 'flex',
             justifyContent: 'center',
@@ -299,11 +256,9 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
             className="btn btn-primary"
             style={{
               width: 'auto',
-              padding: '0.5rem 1.1rem',
-              borderRadius: '9999px',
+              padding: '0.5rem 1.15rem',
               fontSize: '0.85rem',
               gap: '0.45rem',
-              boxShadow: '0 4px 12px rgba(79, 70, 229, 0.35)',
             }}
           >
             <ArrowUp size={15} />
@@ -313,54 +268,45 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
       )}
 
       {isLoading ? (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '2rem 0' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '2.5rem 0' }}>
           Carregando atividades...
         </p>
       ) : error ? (
-        <div
-          style={{
-            padding: '1rem',
-            backgroundColor: '#fef2f2',
-            color: '#dc2626',
-            borderRadius: '6px',
-            fontSize: '0.9rem',
-            textAlign: 'center',
-          }}
-        >
-          {error}
+        <div className="alert-error" role="alert" style={{ justifyContent: 'center', textAlign: 'center' }}>
+          <span>{error}</span>
         </div>
       ) : items.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginBottom: '0.75rem' }}>
+        <div
+          className="card"
+          style={{
+            textAlign: 'center',
+            padding: '2.5rem 1.25rem',
+          }}
+        >
+          <p style={{ color: 'var(--text-main)', fontSize: '0.98rem', fontWeight: 600, marginBottom: '0.5rem' }}>
             Nenhuma atividade recente encontrada.
           </p>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', marginBottom: '1.25rem' }}>
             Participe de comunidades ou siga outros usuários para acompanhar os estudos no seu feed!
           </p>
           <Link
             to="/communities"
             className="btn btn-primary"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}
+            style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.9rem' }}
           >
             <Users size={16} />
             Explorar Comunidades
           </Link>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {items.map((item) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          {items.map((item, idx) => (
             <div
               key={item.id}
               data-testid={`feed-post-${item.id}`}
               onClick={() => navigate(`/posts/${item.id}`)}
-              style={{
-                border: '1px solid var(--border)',
-                borderRadius: '8px',
-                padding: '1rem',
-                backgroundColor: 'var(--bg-card)',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                cursor: 'pointer',
-              }}
+              className={`post-card ${idx < 4 ? 'post-card--animated' : ''}`}
+              style={idx < 4 ? { animationDelay: STAGGER_DELAYS[idx] } : undefined}
             >
               {/* Header: Author + Community */}
               <div
@@ -368,20 +314,22 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                   display: 'flex',
                   alignItems: 'flex-start',
                   justifyContent: 'space-between',
+                  gap: '0.75rem',
                   marginBottom: '0.75rem',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
                   <div
                     style={{
-                      width: '38px',
-                      height: '38px',
+                      width: '40px',
+                      height: '40px',
                       borderRadius: '50%',
-                      backgroundColor: 'var(--primary-subtle, #eff6ff)',
+                      backgroundColor: 'var(--primary-light)',
                       color: 'var(--primary)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
+                      fontFamily: 'var(--font-display)',
                       fontWeight: 700,
                       fontSize: '0.95rem',
                       overflow: 'hidden',
@@ -399,13 +347,14 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                       (item.authorName || item.authorUsername || 'U').charAt(0).toUpperCase()
                     )}
                   </div>
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                       <Link
                         to={`/profile/${item.userId}`}
                         onClick={(e) => e.stopPropagation()}
                         style={{
-                          fontWeight: 600,
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 700,
                           fontSize: '0.95rem',
                           color: 'var(--text-main)',
                           textDecoration: 'none',
@@ -415,20 +364,21 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                       </Link>
                       {item.authorLevel != null && (
                         <span
+                          className="tabular-nums"
                           style={{
                             fontSize: '0.7rem',
                             fontWeight: 700,
                             backgroundColor: 'var(--primary-light)',
                             color: 'var(--primary)',
-                            padding: '0.1rem 0.45rem',
-                            borderRadius: '9999px',
+                            padding: '0.12rem 0.48rem',
+                            borderRadius: 'var(--radius-pill)',
                           }}
                         >
                           Nv. {item.authorLevel}
                         </span>
                       )}
                       {item.authorTitle && (
-                        <span style={{ fontSize: '0.75rem', color: '#6366f1', fontWeight: 500 }}>
+                        <span style={{ fontSize: '0.76rem', color: 'var(--lilac)', fontWeight: 600 }}>
                           {item.authorTitle}
                         </span>
                       )}
@@ -442,19 +392,28 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                         </Link>
                       )}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.15rem' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.4rem',
+                        flexWrap: 'wrap',
+                        marginTop: '0.2rem',
+                      }}
+                    >
                       {item.communityId && (
                         <>
                           <Link
                             to={`/communities/${item.communityId}`}
                             onClick={(e) => e.stopPropagation()}
                             style={{
-                              fontSize: '0.75rem',
-                              fontWeight: 500,
+                              fontSize: '0.74rem',
+                              fontWeight: 600,
                               backgroundColor: 'var(--bg-secondary)',
+                              border: '1px solid var(--border)',
                               color: 'var(--text-muted)',
-                              padding: '0.1rem 0.45rem',
-                              borderRadius: '4px',
+                              padding: '0.1rem 0.5rem',
+                              borderRadius: 'var(--radius-pill)',
                               textDecoration: 'none',
                               display: 'inline-flex',
                               alignItems: 'center',
@@ -469,6 +428,7 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                       )}
                       <Link
                         to={`/posts/${item.id}`}
+                        onClick={(e) => e.stopPropagation()}
                         title="Abrir publicação"
                         style={{
                           fontSize: '0.75rem',
@@ -485,10 +445,11 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                       <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>•</span>
                       <Link
                         to={`/posts/${item.id}`}
+                        onClick={(e) => e.stopPropagation()}
                         style={{
                           fontSize: '0.75rem',
                           color: 'var(--primary)',
-                          fontWeight: 500,
+                          fontWeight: 600,
                           textDecoration: 'none',
                         }}
                       >
@@ -500,16 +461,18 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
 
                 {item.countsAsCheckin !== false && (
                   <div
+                    className="tabular-nums"
                     style={{
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.3rem',
                       color: 'var(--success)',
                       backgroundColor: 'var(--success-light)',
                       fontSize: '0.75rem',
-                      fontWeight: 600,
-                      padding: '0.2rem 0.5rem',
-                      borderRadius: '9999px',
+                      fontWeight: 700,
+                      padding: '0.22rem 0.55rem',
+                      borderRadius: 'var(--radius-pill)',
+                      flexShrink: 0,
                     }}
                   >
                     <Award size={13} />
@@ -524,8 +487,12 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                   style={{
                     fontSize: '0.95rem',
                     color: 'var(--text-main)',
-                    lineHeight: 1.5,
-                    marginBottom: item.mediaKeys && item.mediaKeys.length > 0 ? '0.75rem' : 0,
+                    lineHeight: 1.55,
+                    marginBottom:
+                      (item.mediaUrls && item.mediaUrls.length > 0) ||
+                      (item.mediaKeys && item.mediaKeys.length > 0)
+                        ? '0.75rem'
+                        : 0,
                     whiteSpace: 'pre-line',
                   }}
                 >
@@ -536,15 +503,15 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
               {/* Media preview */}
               {item.mediaUrls && item.mediaUrls.length > 0 ? (
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
-                  {item.mediaUrls.map((url, idx) => (
+                  {item.mediaUrls.map((url, mediaIdx) => (
                     <img
-                      key={idx}
+                      key={mediaIdx}
                       src={url}
-                      alt={`Foto do check-in ${idx + 1}`}
+                      alt={`Foto do check-in ${mediaIdx + 1}`}
                       style={{
-                        maxHeight: '320px',
+                        maxHeight: '340px',
                         maxWidth: '100%',
-                        borderRadius: '8px',
+                        borderRadius: 'var(--radius)',
                         border: '1px solid var(--border)',
                         objectFit: 'cover',
                       }}
@@ -557,9 +524,9 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
                   <div
                     style={{
                       marginTop: '0.5rem',
-                      padding: '0.5rem 0.75rem',
-                      backgroundColor: 'var(--bg-main)',
-                      borderRadius: '6px',
+                      padding: '0.55rem 0.8rem',
+                      backgroundColor: 'var(--bg-secondary)',
+                      borderRadius: 'var(--radius-sm)',
                       border: '1px solid var(--border)',
                       display: 'flex',
                       alignItems: 'center',
@@ -591,10 +558,12 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
           {hasMore && (
             <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
               <button
+                type="button"
                 onClick={handleLoadMore}
                 disabled={isLoadingMore}
                 className="btn btn-secondary"
                 style={{
+                  width: 'auto',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.4rem',

@@ -23,7 +23,8 @@ import { CommunityStreak } from '../types/streak';
 import { communityService } from '../services/communityService';
 import { mediaService } from '../services/mediaService';
 import { streakService } from '../services/streakService';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { AlertError } from '../components/AlertError';
 import { CheckinFeed } from '../components/CheckinFeed';
 import { RankingView } from '../components/RankingView';
@@ -262,9 +263,8 @@ export const CommunityDetailPage: React.FC = () => {
   };
 
   return (
-    <div>
-      <Navbar />
-      <main className="container">
+    <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+      <div className="container">
         <Link
           to="/communities"
           style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', marginBottom: '1.5rem', fontSize: '0.9rem' }}
@@ -303,7 +303,7 @@ export const CommunityDetailPage: React.FC = () => {
                 style={{
                   height: '180px',
                   position: 'relative',
-                  background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, #312e81 100%)',
+                  background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, var(--lilac) 100%)',
                 }}
               >
                 {community.bannerUrl && (
@@ -742,9 +742,9 @@ export const CommunityDetailPage: React.FC = () => {
                             className="user-badge"
                             style={{
                               backgroundColor:
-                                member.role === 'OWNER' ? '#fef3c7' : member.role === 'ADMIN' ? '#e0e7ff' : '#f1f5f9',
+                                member.role === 'OWNER' ? '#fef3c7' : member.role === 'ADMIN' ? 'var(--primary-light)' : 'var(--bg-secondary)',
                               color:
-                                member.role === 'OWNER' ? '#92400e' : member.role === 'ADMIN' ? '#3730a3' : '#475569',
+                                member.role === 'OWNER' ? '#92400e' : member.role === 'ADMIN' ? 'var(--primary)' : 'var(--text-muted)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '0.3rem',
@@ -795,7 +795,7 @@ export const CommunityDetailPage: React.FC = () => {
             )}
           </div>
         ) : null}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };

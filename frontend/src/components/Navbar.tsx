@@ -1,170 +1,185 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, Award, User as UserIcon, Users, Compass, ShieldCheck, Settings, Bell } from 'lucide-react';
+import {
+  BookOpen,
+  Home,
+  Compass,
+  Bell,
+  Users,
+  User as UserIcon,
+  Settings,
+  ShieldCheck,
+  PenSquare,
+} from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { isAdminRole } from '../services/adminService';
-import { UserSearchBar } from './UserSearchBar';
+import { CreatePostModal } from './CreatePostModal';
 
-export const Navbar: React.FC = () => {
+interface NavbarProps {
+  onOpenCreatePost?: () => void;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ onOpenCreatePost }) => {
   const { user } = useAuth();
   const { unreadCount } = useNotifications();
   const location = useLocation();
+  const [internalModalOpen, setInternalModalOpen] = useState(false);
+
+  const handleOpenPost = () => {
+    if (onOpenCreatePost) {
+      onOpenCreatePost();
+    } else {
+      setInternalModalOpen(true);
+    }
+  };
+
+  const navItems = [
+    {
+      to: '/',
+      label: 'Home',
+      icon: Home,
+      isActive: location.pathname === '/',
+      hideOnCompactMobile: false,
+    },
+    {
+      to: '/explore',
+      label: 'Explorar',
+      icon: Compass,
+      isActive: location.pathname.startsWith('/explore'),
+      hideOnCompactMobile: false,
+    },
+    {
+      to: '/notifications',
+      label: 'Notificações',
+      icon: Bell,
+      isActive: location.pathname === '/notifications',
+      badgeCount: unreadCount,
+      hideOnCompactMobile: false,
+    },
+    {
+      to: '/communities',
+      label: 'Comunidades',
+      icon: Users,
+      isActive: location.pathname.startsWith('/communities'),
+      hideOnCompactMobile: false,
+    },
+    {
+      to: '/profile',
+      label: 'Perfil',
+      icon: UserIcon,
+      isActive: location.pathname.startsWith('/profile'),
+      hideOnCompactMobile: false,
+    },
+    {
+      to: '/settings',
+      label: 'Configurações',
+      icon: Settings,
+      isActive: location.pathname.startsWith('/settings'),
+      hideOnCompactMobile: true,
+    },
+  ];
 
   return (
-    <header className="navbar">
-      <div className="navbar-inner">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-          <Link to="/" className="navbar-brand">
-            <BookOpen size={24} />
-            <span>StudyWithUs</span>
+    <>
+      <aside className="app-sidebar" aria-label="Navegação principal">
+        <div className="sidebar-top">
+          <Link to="/" className="sidebar-brand" aria-label="StudyWithUs Home">
+            <span className="sidebar-brand-icon">
+              <BookOpen size={20} strokeWidth={2.2} />
+            </span>
+            <span className="sidebar-brand-text">StudyWithUs</span>
           </Link>
 
           {user && (
-            <nav style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-              <Link
-                to="/"
-                style={{
-                  fontWeight: 500,
-                  fontSize: '0.925rem',
-                  color: location.pathname === '/' ? 'var(--primary)' : 'var(--text-muted)',
-                }}
-              >
-                Início
-              </Link>
-              <Link
-                to="/communities"
-                style={{
-                  fontWeight: 500,
-                  fontSize: '0.925rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  color: location.pathname.startsWith('/communities') ? 'var(--primary)' : 'var(--text-muted)',
-                }}
-              >
-                <Users size={16} />
-                <span>Comunidades</span>
-              </Link>
-              <Link
-                to="/explore"
-                style={{
-                  fontWeight: 500,
-                  fontSize: '0.925rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  color: location.pathname.startsWith('/explore') ? 'var(--primary)' : 'var(--text-muted)',
-                }}
-              >
-                <Compass size={16} />
-                <span>Explorar</span>
-              </Link>
-              <Link
-                to="/profile"
-                style={{
-                  fontWeight: 500,
-                  fontSize: '0.925rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  color: location.pathname.startsWith('/profile') ? 'var(--primary)' : 'var(--text-muted)',
-                }}
-              >
-                <UserIcon size={16} />
-                <span>Perfil</span>
-              </Link>
-              <Link
-                to="/notifications"
-                aria-label="Notificações"
-                style={{
-                  fontWeight: 500,
-                  fontSize: '0.925rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  position: 'relative',
-                  color: location.pathname === '/notifications' ? 'var(--primary)' : 'var(--text-muted)',
-                }}
-              >
-                <Bell size={16} />
-                <span>Notificações</span>
-                {unreadCount > 0 && (
-                  <span
-                    data-testid="unread-notifications-badge"
-                    aria-label={`${unreadCount} ${
-                      unreadCount === 1 ? 'notificação não lida' : 'notificações não lidas'
+            <nav className="sidebar-nav">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    aria-label={item.label}
+                    aria-current={item.isActive ? 'page' : undefined}
+                    className={`sidebar-link ${item.isActive ? 'sidebar-link--active' : ''} ${
+                      item.hideOnCompactMobile ? 'sidebar-link--secondary-mobile' : ''
                     }`}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minWidth: '1.25rem',
-                      height: '1.25rem',
-                      padding: '0 0.35rem',
-                      borderRadius: '9999px',
-                      backgroundColor: 'var(--danger)',
-                      color: '#ffffff',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      lineHeight: 1,
-                    }}
                   >
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </Link>
-              <Link
-                to="/settings"
-                style={{
-                  fontWeight: 500,
-                  fontSize: '0.925rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  color: location.pathname.startsWith('/settings') ? 'var(--primary)' : 'var(--text-muted)',
-                }}
-              >
-                <Settings size={16} />
-                <span>Configurações</span>
-              </Link>
+                    <Icon size={20} strokeWidth={item.isActive ? 2.4 : 1.9} />
+                    <span className="sidebar-link-label">{item.label}</span>
+                    {typeof item.badgeCount === 'number' && item.badgeCount > 0 && (
+                      <span
+                        data-testid="unread-notifications-badge"
+                        className="sidebar-badge"
+                        aria-label={`${item.badgeCount} ${
+                          item.badgeCount === 1 ? 'notificação não lida' : 'notificações não lidas'
+                        }`}
+                      >
+                        {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+
               {isAdminRole(user.globalRole) && (
                 <Link
                   to="/admin"
-                  style={{
-                    fontWeight: 600,
-                    fontSize: '0.925rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    color: location.pathname.startsWith('/admin') ? 'var(--primary)' : 'var(--text-muted)',
-                  }}
+                  aria-label="Admin"
+                  aria-current={location.pathname.startsWith('/admin') ? 'page' : undefined}
+                  className={`sidebar-link sidebar-link--secondary-mobile ${
+                    location.pathname.startsWith('/admin') ? 'sidebar-link--active' : ''
+                  }`}
                 >
-                  <ShieldCheck size={16} />
-                  <span>Admin</span>
+                  <ShieldCheck size={20} strokeWidth={location.pathname.startsWith('/admin') ? 2.4 : 1.9} />
+                  <span className="sidebar-link-label">Admin</span>
                 </Link>
               )}
+
+              <button
+                type="button"
+                onClick={handleOpenPost}
+                className="sidebar-cta"
+                aria-label="Novo Post"
+              >
+                <PenSquare size={18} strokeWidth={2.2} />
+                <span className="sidebar-cta-label">Novo Post</span>
+              </button>
             </nav>
           )}
         </div>
 
-        {user && <UserSearchBar />}
-
         {user && (
-          <div className="navbar-user">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <UserIcon size={18} color="var(--text-muted)" />
-              <span style={{ fontWeight: 600 }}>{user.name}</span>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>@{user.username}</span>
+          <Link to="/profile" className="sidebar-profile" aria-label={`Perfil de ${user.name}`}>
+            <div className="sidebar-avatar">
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                (user.name || user.username || 'U').charAt(0).toUpperCase()
+              )}
             </div>
-
-            <span className="user-badge" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <Award size={14} />
-              {user.lifetimePoints} pts
-            </span>
-          </div>
+            <div className="sidebar-profile-meta">
+              <span className="sidebar-profile-name">{user.name}</span>
+              <span className="sidebar-profile-handle">@{user.username}</span>
+            </div>
+            <span className="user-badge sidebar-profile-pts">{user.lifetimePoints} pts</span>
+          </Link>
         )}
-      </div>
-    </header>
+      </aside>
+
+      {!onOpenCreatePost && internalModalOpen && (
+        <CreatePostModal
+          isOpen={internalModalOpen}
+          onClose={() => setInternalModalOpen(false)}
+          onCreated={() => {
+            setInternalModalOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 };

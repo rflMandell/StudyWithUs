@@ -108,12 +108,12 @@ export const UserSearchBar: React.FC = () => {
   const hasResults = communityResults.length > 0 || userResults.length > 0;
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', minWidth: '220px', maxWidth: '320px', flex: '1 1 220px' }}>
+    <div ref={containerRef} style={{ width: '100%', position: 'relative' }}>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <Search
-          size={15}
+          size={16}
           color="var(--text-muted)"
-          style={{ position: 'absolute', left: '0.65rem', pointerEvents: 'none' }}
+          style={{ position: 'absolute', left: '0.9rem', pointerEvents: 'none' }}
         />
         <input
           type="text"
@@ -129,8 +129,10 @@ export const UserSearchBar: React.FC = () => {
           className="input"
           style={{
             width: '100%',
-            padding: '0.4rem 0.75rem 0.4rem 2.1rem',
-            fontSize: '0.85rem',
+            borderRadius: 'var(--radius-pill)',
+            backgroundColor: 'var(--bg-secondary)',
+            padding: '0.6rem 0.95rem 0.6rem 2.4rem',
+            fontSize: '0.875rem',
           }}
         />
       </div>
@@ -139,15 +141,16 @@ export const UserSearchBar: React.FC = () => {
         <div
           role="listbox"
           aria-label="Resultados da busca"
+          className="search-dropdown"
           style={{
             position: 'absolute',
-            top: 'calc(100% + 0.35rem)',
+            top: 'calc(100% + 0.4rem)',
             left: 0,
             right: 0,
             backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border)',
-            borderRadius: '8px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
+            border: '1px solid var(--border-strong)',
+            borderRadius: 'var(--radius)',
+            boxShadow: 'var(--shadow-md)',
             zIndex: 50,
             maxHeight: '360px',
             overflowY: 'auto',
@@ -194,6 +197,7 @@ export const UserSearchBar: React.FC = () => {
                         border: 'none',
                         borderBottom: '1px solid var(--border)',
                         background: 'transparent',
+                        color: 'var(--text-main)',
                         cursor: 'pointer',
                         textAlign: 'left',
                       }}
@@ -202,7 +206,7 @@ export const UserSearchBar: React.FC = () => {
                         style={{
                           width: '32px',
                           height: '32px',
-                          borderRadius: '8px',
+                          borderRadius: 'var(--radius-sm)',
                           backgroundColor: 'var(--primary-light)',
                           color: 'var(--primary)',
                           display: 'flex',
@@ -284,6 +288,7 @@ export const UserSearchBar: React.FC = () => {
                         border: 'none',
                         borderBottom: '1px solid var(--border)',
                         background: 'transparent',
+                        color: 'var(--text-main)',
                         cursor: 'pointer',
                         textAlign: 'left',
                       }}

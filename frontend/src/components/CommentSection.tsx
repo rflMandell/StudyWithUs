@@ -252,8 +252,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
         key={comment.id}
         style={{
           marginLeft: depth > 0 ? '1.25rem' : 0,
-          borderLeft: depth > 0 ? '2px solid #cbd5e1' : 'none',
-          paddingLeft: depth > 0 ? '0.65rem' : 0,
+          borderLeft: depth > 0 ? '2px solid var(--border-strong)' : 'none',
+          paddingLeft: depth > 0 ? '0.7rem' : 0,
           display: 'flex',
           flexDirection: 'column',
           gap: '0.4rem',
@@ -262,27 +262,28 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
         <div
           style={{
             backgroundColor: depth > 0 ? 'var(--bg-secondary)' : 'var(--bg-main)',
-            borderRadius: '6px',
-            padding: '0.6rem 0.75rem',
+            border: '1px solid var(--border)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '0.65rem 0.8rem',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.25rem',
+            gap: '0.3rem',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <div
                 style={{
                   width: '24px',
                   height: '24px',
                   borderRadius: '50%',
-                  backgroundColor: 'var(--bg-secondary)',
-                  color: 'var(--text-muted)',
+                  backgroundColor: 'var(--primary-light)',
+                  color: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: '0.75rem',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   overflow: 'hidden',
                   flexShrink: 0,
                 }}
@@ -314,14 +315,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                   type="button"
                   onClick={() => handleDeleteComment(comment.id)}
                   title="Excluir comentário"
+                  className="btn btn-ghost"
                   style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#dc2626',
-                    cursor: 'pointer',
+                    color: 'var(--danger)',
                     padding: '2px',
-                    display: 'flex',
-                    alignItems: 'center',
                   }}
                 >
                   <Trash2 size={13} />
@@ -350,15 +347,17 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                 fontSize: '0.75rem',
                 fontWeight: isLiked ? 600 : 500,
                 padding: 0,
+                transition: 'transform 150ms var(--ease-out), color 150ms ease',
               }}
             >
               <Heart
                 size={15}
-                fill={isLiked ? '#ef4444' : 'transparent'}
-                stroke={isLiked ? '#ef4444' : '#64748b'}
+                className={isLiked ? 'heart-pop' : undefined}
+                fill={isLiked ? '#e11d48' : 'transparent'}
+                stroke={isLiked ? '#e11d48' : 'currentColor'}
                 strokeWidth={2}
               />
-              <span>{likesCount > 0 ? likesCount : 'Curtir'}</span>
+              <span className="tabular-nums">{likesCount > 0 ? likesCount : 'Curtir'}</span>
             </button>
 
             {isMember && (
@@ -384,6 +383,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                   fontSize: '0.75rem',
                   fontWeight: 500,
                   padding: 0,
+                  transition: 'color 150ms ease',
                 }}
               >
                 <CornerDownRight size={13} />
@@ -410,13 +410,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
               value={replyContent}
               onChange={(e) => setReplyContent(e.target.value)}
               disabled={isSubmittingReply}
-              style={{ fontSize: '0.8rem', padding: '0.35rem 0.55rem' }}
+              style={{ fontSize: '0.8rem', padding: '0.38rem 0.6rem' }}
             />
             <button
               type="submit"
               disabled={isSubmittingReply || !replyContent.trim()}
               className="btn btn-primary"
-              style={{ width: 'auto', padding: '0.35rem 0.65rem', fontSize: '0.8rem', gap: '0.25rem' }}
+              style={{ width: 'auto', padding: '0.38rem 0.7rem', fontSize: '0.8rem', gap: '0.25rem' }}
             >
               <Send size={13} />
               <span>Responder</span>
@@ -428,14 +428,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                 setReplyContent('');
               }}
               aria-label="Cancelar resposta"
+              className="btn btn-ghost"
               style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
                 padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
               }}
             >
               <X size={14} />
@@ -453,32 +448,31 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
   };
 
   return (
-    <div style={{ marginTop: '0.75rem', borderTop: '1px solid var(--border)', paddingTop: '0.5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem' }}>
+    <div style={{ marginTop: '0.85rem', borderTop: '1px solid var(--border)', paddingTop: '0.6rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1.15rem' }}>
         <button
           type="button"
           onClick={handleToggleCheckinLike}
           aria-label={checkinLiked ? 'Descurtir post' : 'Curtir post'}
+          className="btn btn-ghost"
           style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem',
+            padding: '0.28rem 0.55rem',
+            marginLeft: '-0.55rem',
+            gap: '0.38rem',
             color: checkinLiked ? '#e11d48' : 'var(--text-muted)',
-            fontSize: '0.85rem',
+            fontSize: '0.84rem',
             fontWeight: checkinLiked ? 600 : 500,
-            padding: '0.25rem 0',
+            transition: 'transform 150ms var(--ease-out), color 150ms ease',
           }}
         >
           <Heart
-            size={18}
-            fill={checkinLiked ? '#ef4444' : 'transparent'}
-            stroke={checkinLiked ? '#ef4444' : '#64748b'}
+            size={17}
+            className={checkinLiked ? 'heart-pop' : undefined}
+            fill={checkinLiked ? '#e11d48' : 'transparent'}
+            stroke={checkinLiked ? '#e11d48' : 'currentColor'}
             strokeWidth={2}
           />
-          <span>
+          <span className="tabular-nums">
             {checkinLikesCount === 0
               ? 'Curtir'
               : `${checkinLikesCount} curtida${checkinLikesCount > 1 ? 's' : ''}`}
@@ -488,21 +482,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
         <button
           type="button"
           onClick={toggleComments}
+          className="btn btn-ghost"
           style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
+            padding: '0.28rem 0.55rem',
             gap: '0.4rem',
-            color: 'var(--text-muted)',
-            fontSize: '0.85rem',
-            fontWeight: 500,
-            padding: '0.25rem 0',
+            color: isOpen ? 'var(--primary)' : 'var(--text-muted)',
+            fontSize: '0.84rem',
+            fontWeight: isOpen ? 600 : 500,
+            transition: 'transform 150ms var(--ease-out), color 150ms ease',
           }}
         >
           <MessageSquare size={15} />
-          <span>
+          <span className="tabular-nums">
             {commentsCount === 0
               ? 'Comentar'
               : `${commentsCount} comentário${commentsCount > 1 ? 's' : ''}`}
@@ -515,16 +506,15 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
         <div style={{ marginTop: '0.75rem' }}>
           {error && (
             <div
+              className="alert-error"
+              role="alert"
               style={{
-                backgroundColor: '#fef2f2',
-                color: '#dc2626',
-                padding: '0.4rem 0.6rem',
-                borderRadius: '4px',
+                padding: '0.45rem 0.65rem',
                 fontSize: '0.8rem',
                 marginBottom: '0.5rem',
               }}
             >
-              {error}
+              <span>{error}</span>
             </div>
           )}
 
@@ -551,13 +541,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 disabled={isSubmitting}
-                style={{ fontSize: '0.85rem', padding: '0.4rem 0.6rem' }}
+                style={{ fontSize: '0.85rem', padding: '0.45rem 0.7rem' }}
               />
               <button
                 type="submit"
                 disabled={isSubmitting || !newComment.trim()}
                 className="btn btn-primary"
-                style={{ width: 'auto', padding: '0.4rem 0.75rem', fontSize: '0.85rem', gap: '0.3rem' }}
+                style={{ width: 'auto', padding: '0.45rem 0.85rem', fontSize: '0.85rem', gap: '0.3rem' }}
               >
                 <Send size={14} />
                 <span>Enviar</span>

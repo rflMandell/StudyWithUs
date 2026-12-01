@@ -36,21 +36,21 @@ export const RealtimeNotificationToast: React.FC = () => {
   const getIcon = (type: string) => {
     switch (type) {
       case 'NEW_CHECKIN':
-        return <Sparkles size={18} color="#2563eb" />;
+        return <Sparkles size={18} color="var(--primary)" />;
       case 'RANKING_UPDATED':
-        return <Trophy size={18} color="#d97706" />;
+        return <Trophy size={18} color="var(--warning-text)" />;
       case 'STREAK_UPDATED':
-        return <Flame size={18} color="#ea580c" />;
+        return <Flame size={18} color="var(--lilac)" />;
       case 'POINTS_AWARDED':
-        return <CheckCircle size={18} color="#16a34a" />;
+        return <CheckCircle size={18} color="var(--success)" />;
       case 'CHECKIN_LIKED':
       case 'COMMENT_LIKED':
-        return <Heart size={18} color="#e11d48" />;
+        return <Heart size={18} color="var(--danger)" />;
       case 'NEW_COMMENT':
       case 'COMMENT_REPLY':
-        return <MessageSquare size={18} color="#2563eb" />;
+        return <MessageSquare size={18} color="var(--primary)" />;
       default:
-        return <Bell size={18} color="#6366f1" />;
+        return <Bell size={18} color="var(--primary)" />;
     }
   };
 
@@ -76,23 +76,39 @@ export const RealtimeNotificationToast: React.FC = () => {
           style={{
             margin: 0,
             padding: '0.875rem 1rem',
-            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
+            boxShadow: 'var(--shadow-md)',
+            border: '1px solid var(--border-strong)',
             borderLeft: '4px solid var(--primary)',
             backgroundColor: 'var(--bg-card)',
             display: 'flex',
             alignItems: 'flex-start',
             gap: '0.75rem',
             pointerEvents: 'auto',
-            animation: 'fadeIn 0.25s ease-out',
+            animation: 'fadeUpIn 240ms var(--ease-out) forwards',
           }}
         >
-          <div style={{ marginTop: '0.15rem' }}>{getIcon(notification.type)}</div>
+          <div
+            style={{
+              marginTop: '0.1rem',
+              width: '32px',
+              height: '32px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--primary-light)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            {getIcon(notification.type)}
+          </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
               <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)' }}>
                 {notification.title}
               </h4>
               <button
+                type="button"
                 onClick={() => dismiss(notification.id)}
                 aria-label="Fechar notificação"
                 style={{
@@ -100,9 +116,11 @@ export const RealtimeNotificationToast: React.FC = () => {
                   border: 'none',
                   color: 'var(--text-muted)',
                   cursor: 'pointer',
-                  padding: '0.1rem',
+                  padding: '0.15rem',
+                  borderRadius: 'var(--radius-sm)',
                   display: 'flex',
                   alignItems: 'center',
+                  transition: 'color 150ms ease, background-color 150ms ease',
                 }}
               >
                 <X size={14} />

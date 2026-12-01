@@ -8,7 +8,8 @@ import {
   CommunityVisibilityFilter,
 } from '../types/community';
 import { communityService } from '../services/communityService';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { AlertError } from '../components/AlertError';
 import { CommunityCard } from '../components/CommunityCard';
 
@@ -111,9 +112,8 @@ export const ExploreCommunitiesPage: React.FC = () => {
   };
 
   return (
-    <div>
-      <Navbar />
-      <main className="container">
+    <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+      <div className="container">
         <div style={{ marginBottom: '1.75rem' }}>
           <h1 style={{ fontSize: '1.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Compass size={26} color="var(--primary)" />
@@ -327,7 +327,7 @@ export const ExploreCommunitiesPage: React.FC = () => {
             )}
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };

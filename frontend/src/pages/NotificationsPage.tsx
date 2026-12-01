@@ -12,7 +12,8 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { AlertError } from '../components/AlertError';
 import { useNotifications } from '../context/NotificationContext';
 import { InAppNotification, notificationService } from '../services/notificationService';
@@ -247,9 +248,8 @@ export const NotificationsPage: React.FC = () => {
   };
 
   return (
-    <div>
-      <Navbar />
-      <main className="container" style={{ maxWidth: '760px' }}>
+    <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+      <div className="container" style={{ maxWidth: '760px' }}>
         <div
           style={{
             display: 'flex',
@@ -486,7 +486,7 @@ export const NotificationsPage: React.FC = () => {
             )}
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };

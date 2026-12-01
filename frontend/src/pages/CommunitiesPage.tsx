@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Users, Plus, Search, Compass } from 'lucide-react';
 import { Community } from '../types/community';
 import { communityService } from '../services/communityService';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { CreateCommunityModal } from '../components/CreateCommunityModal';
 import { AlertError } from '../components/AlertError';
 import { CommunityCard } from '../components/CommunityCard';
@@ -57,9 +58,8 @@ export const CommunitiesPage: React.FC = () => {
   };
 
   return (
-    <div>
-      <Navbar />
-      <main className="container">
+    <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+      <div className="container">
         <div
           style={{
             display: 'flex',
@@ -181,7 +181,7 @@ export const CommunitiesPage: React.FC = () => {
           onClose={() => setIsModalOpen(false)}
           onSuccess={handleCommunityCreated}
         />
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };

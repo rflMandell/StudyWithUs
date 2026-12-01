@@ -20,7 +20,8 @@ import {
   Save,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { getAvatarBorderStyle } from '../utils/levelCosmetics';
 import { FollowRequestItem, FollowStatus, User, UpdateUserData, UserBadge } from '../types/auth';
 import { FeedItem } from '../types/feed';
@@ -302,32 +303,29 @@ export const ProfilePage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div>
-        <Navbar />
-        <main className="container" style={{ padding: '3rem 0', textAlign: 'center' }}>
+      <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+        <div className="container" style={{ padding: '3rem 0', textAlign: 'center' }}>
           <p style={{ color: 'var(--text-muted)' }}>Carregando dados do perfil...</p>
-        </main>
-      </div>
+        </div>
+      </AppShell>
     );
   }
 
   if (!profile) {
     return (
-      <div>
-        <Navbar />
-        <main className="container" style={{ padding: '3rem 0', textAlign: 'center' }}>
+      <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+        <div className="container" style={{ padding: '3rem 0', textAlign: 'center' }}>
           <p style={{ color: 'var(--danger)' }}>Perfil não encontrado.</p>
-        </main>
-      </div>
+        </div>
+      </AppShell>
     );
   }
 
   const isRestrictedPrivateProfile = !isOwnProfile && !!profile.isPrivate && followStatus !== 'FOLLOWING';
 
   return (
-    <div>
-      <Navbar />
-      <main className="container">
+    <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+      <div className="container">
         {error && <AlertError message={error} />}
         {successMessage && (
           <div
@@ -378,7 +376,7 @@ export const ProfilePage: React.FC = () => {
                     width: '76px',
                     height: '76px',
                     borderRadius: '50%',
-                    backgroundColor: 'var(--primary-subtle, #eff6ff)',
+                    backgroundColor: 'var(--primary-light)',
                     color: 'var(--primary)',
                     display: 'flex',
                     alignItems: 'center',
@@ -461,8 +459,8 @@ export const ProfilePage: React.FC = () => {
                           style={{
                             fontSize: '0.75rem',
                             fontWeight: 700,
-                            backgroundColor: '#eef2ff',
-                            color: '#4338ca',
+                            backgroundColor: 'var(--primary-light)',
+                            color: 'var(--primary)',
                             padding: '0.15rem 0.55rem',
                             borderRadius: '9999px',
                           }}
@@ -832,11 +830,11 @@ export const ProfilePage: React.FC = () => {
 
           {/* Communities */}
           <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#0284c7', marginBottom: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--lilac)', marginBottom: '0.5rem' }}>
               <Users size={22} />
               <h3>Comunidades</h3>
             </div>
-            <p style={{ fontSize: '2rem', fontWeight: 700, color: '#0284c7' }}>
+            <p style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--lilac)' }}>
               {profile.activeCommunitiesCount ?? 0}
             </p>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
@@ -877,7 +875,7 @@ export const ProfilePage: React.FC = () => {
         {/* Academic Details & Goals */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
           <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem', color: '#0284c7' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem', color: 'var(--lilac)' }}>
               <School size={20} />
               <h2 style={{ fontSize: '1.15rem', fontWeight: 600 }}>Informações Acadêmicas</h2>
             </div>
@@ -1074,7 +1072,7 @@ export const ProfilePage: React.FC = () => {
         </div>
           </>
         )}
-      </main>
+      </div>
 
       {isAvatarModalOpen && profile.avatarUrl && (
         <div
@@ -1131,6 +1129,6 @@ export const ProfilePage: React.FC = () => {
           />
         </div>
       )}
-    </div>
+    </AppShell>
   );
 };

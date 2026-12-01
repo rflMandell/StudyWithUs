@@ -16,7 +16,8 @@ import {
   Sun,
   Trash2,
 } from 'lucide-react';
-import { Navbar } from '../components/Navbar';
+import { AppShell } from '../components/AppShell';
+import { UserSearchBar } from '../components/UserSearchBar';
 import { AlertError } from '../components/AlertError';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
@@ -329,9 +330,8 @@ export const SettingsPage: React.FC = () => {
   ];
 
   return (
-    <div>
-      <Navbar />
-      <main className="container" style={{ maxWidth: '900px' }}>
+    <AppShell rightSidebar={<div className="widget-stack"><UserSearchBar /></div>}>
+      <div className="container" style={{ maxWidth: '900px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '2rem' }}>
           <Settings size={28} color="var(--primary)" />
           <div>
@@ -895,7 +895,7 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };
