@@ -4,5 +4,6 @@ public enum MediaPurpose {
     CHECKIN,
     AVATAR,
     COMMUNITY_COVER,
-    COMMUNITY_BANNER
+    COMMUNITY_BANNER,
+    USER_BANNER
 }

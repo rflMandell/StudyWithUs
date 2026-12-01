@@ -7,8 +7,13 @@ import com.studywithus.community.presentation.CommunityResponse;
 import com.studywithus.community.presentation.CreateCommunityRequest;
 import com.studywithus.identity.presentation.AuthResponse;
 import com.studywithus.identity.presentation.RegisterRequest;
+import com.studywithus.identity.presentation.UpdateBannerRequest;
 import com.studywithus.identity.presentation.UpdateUserProfileRequest;
 import com.studywithus.identity.presentation.UserProfileResponse;
+import com.studywithus.media.domain.MediaPurpose;
+import com.studywithus.media.presentation.MediaAssetResponse;
+import com.studywithus.media.presentation.RequestUploadUrlRequest;
+import com.studywithus.media.presentation.UploadUrlResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -22,14 +27,23 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -148,7 +162,8 @@ class ProfileIntegrationTest {
                 "USP Ribeirão",
                 "Biotecnologia",
                 "Concluir mestrado",
-                LocalDate.of(2000, 5, 15)
+                LocalDate.of(2000, 5, 15),
+                null
         );
 
         // Alice patches her profile
@@ -194,5 +209,82 @@ class ProfileIntegrationTest {
                         .header("Authorization", "Bearer " + bobToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("User banner: upload banner -> reflected in /me and /{id} -> removeBanner clears it")
+    void shouldUploadAndRemoveUserBanner() throws Exception {
+        byte[] pngBytes = createSamplePng(800, 250);
+        MvcResult reqRes = mockMvc.perform(post("/api/v1/uploads")
+                        .header("Authorization", "Bearer " + aliceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RequestUploadUrlRequest(
+                                MediaPurpose.USER_BANNER, "user-banner.png", "image/png", pngBytes.length, null))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UploadUrlResponse upload = objectMapper.readValue(reqRes.getResponse().getContentAsString(), UploadUrlResponse.class);
+
+        URI uri = URI.create(upload.presignedUrl());
+        mockMvc.perform(put(uri.getPath() + "?" + uri.getQuery())
+                        .contentType("image/png")
+                        .content(pngBytes))
+                .andExpect(status().isOk());
+
+        MvcResult confirmRes = mockMvc.perform(post("/api/v1/uploads/" + upload.mediaId() + "/confirm")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        MediaAssetResponse confirmedBanner = objectMapper.readValue(
+                confirmRes.getResponse().getContentAsString(), MediaAssetResponse.class);
+
+        // Upload banner to user profile
+        mockMvc.perform(post("/api/v1/users/me/banner/upload")
+                        .header("Authorization", "Bearer " + aliceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateBannerRequest(confirmedBanner.id()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerUrl").value(containsString(confirmedBanner.storageKey())))
+                .andExpect(jsonPath("$.bannerUrl").value(endsWith(".webp")));
+
+        // Verify in GET /api/v1/users/me
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerUrl").value(containsString(confirmedBanner.storageKey())));
+
+        // Verify in GET /api/v1/users/{id}
+        mockMvc.perform(get("/api/v1/users/" + aliceId)
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerUrl").value(containsString(confirmedBanner.storageKey())));
+
+        // Remove banner via PATCH /api/v1/users/me
+        UpdateUserProfileRequest removeBannerReq = new UpdateUserProfileRequest(
+                null, null, null, null, null, null, true
+        );
+        mockMvc.perform(patch("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + aliceToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(removeBannerReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerUrl").doesNotExist());
+
+        // Confirm bannerUrl is cleared in GET /api/v1/users/me
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bannerUrl").doesNotExist());
+    }
+
+    private static byte[] createSamplePng(int width, int height) throws Exception {
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.BLUE);
+        g.fillRect(0, 0, width, height);
+        g.dispose();
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", baos);
+        return baos.toByteArray();
     }
 }

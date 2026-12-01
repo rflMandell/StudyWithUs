@@ -72,7 +72,8 @@ class UpdateUserProfileUseCaseTest {
                 "New Uni",
                 "New Course",
                 "New Goal",
-                LocalDate.of(1999, 5, 20)
+                LocalDate.of(1999, 5, 20),
+                null
         );
 
         UserProfileResult result = useCase.execute(command);
@@ -102,11 +103,46 @@ class UpdateUserProfileUseCaseTest {
                 null,
                 null,
                 null,
+                null,
                 null
         );
 
         assertThatThrownBy(() -> useCase.execute(command))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("User not found");
+    }
+
+    @Test
+    void shouldRemoveBannerWhenRemoveBannerIsTrue() {
+        UUID userId = UUID.randomUUID();
+        User existingUser = User.builder()
+                .id(userId)
+                .username("testuser")
+                .name("Test User")
+                .bannerUrl("http://localhost:8080/api/v1/media/public/uploads/user_banner/banner.webp")
+                .status(UserStatus.ACTIVE)
+                .build();
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+        when(getUserProfileUseCase.execute(userId)).thenAnswer(inv -> UserProfileResult.from(
+                existingUser, 0, 0, 0, 0, 0, Collections.emptyList()
+        ));
+
+        UpdateUserProfileCommand command = new UpdateUserProfileCommand(
+                userId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                true
+        );
+
+        UserProfileResult result = useCase.execute(command);
+
+        assertThat(existingUser.getBannerUrl()).isNull();
+        assertThat(result.bannerUrl()).isNull();
+        verify(userRepository).save(existingUser);
     }
 }

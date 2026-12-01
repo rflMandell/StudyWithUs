@@ -22,6 +22,7 @@ public class User {
     private String email;
     private LocalDate birthDate;
     private String avatarUrl;
+    private String bannerUrl;
     private String institution;
     private String course;
     private String studyGoal;

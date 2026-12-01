@@ -15,6 +15,7 @@ export interface User {
   email: string;
   birthDate?: string;
   avatarUrl?: string;
+  bannerUrl?: string | null;
   institution?: string;
   course?: string;
   studyGoal?: string;
@@ -47,6 +48,7 @@ export interface UpdateUserData {
   course?: string;
   studyGoal?: string;
   birthDate?: string;
+  removeBanner?: boolean;
 }
 
 export interface LoginCredentials {

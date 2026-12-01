@@ -12,6 +12,7 @@ vi.mock('../services/userService', () => ({
     getProfile: vi.fn(),
     updateProfile: vi.fn(),
     uploadAvatar: vi.fn(),
+    uploadBanner: vi.fn(),
     getUserStreak: vi.fn(),
     getUserBadges: vi.fn(),
     getUserCheckins: vi.fn(),
@@ -106,7 +107,7 @@ describe('ProfilePage', () => {
     expect(screen.getByText('Primeiro Estudo')).toBeInTheDocument();
   });
 
-  it('switches to edit mode, updates profile and saves changes', async () => {
+  it('opens EditProfileModal on Editar Perfil click, updates profile and saves changes', async () => {
     vi.mocked(userService.getProfile).mockResolvedValue(mockUser);
     const updatedUser: User = {
       ...mockUser,
@@ -123,7 +124,8 @@ describe('ProfilePage', () => {
 
     fireEvent.click(screen.getByText('Editar Perfil'));
 
-    expect(screen.getByText('Editar Informações Pessoais')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Editar Perfil' });
+    expect(dialog).toBeInTheDocument();
 
     const nameInput = screen.getByDisplayValue('Mariana Silva');
     fireEvent.change(nameInput, { target: { value: 'Mariana Silva Santos' } });
@@ -142,24 +144,38 @@ describe('ProfilePage', () => {
       );
       expect(mockAuthContext.updateUser).toHaveBeenCalledWith(updatedUser);
       expect(screen.getByText('Perfil atualizado com sucesso!')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Editar Perfil' })).not.toBeInTheDocument();
     });
   });
 
-  it('uploads avatar via file attachment instead of URL input', async () => {
+  it('uploads avatar and banner inside EditProfileModal when saving', async () => {
     vi.mocked(userService.getProfile).mockResolvedValue(mockUser);
-    vi.mocked(mediaService.uploadImage).mockResolvedValue({
-      id: 'media-123',
-      ownerId: mockUser.id,
-      purpose: 'AVATAR',
-      status: 'CONFIRMED',
-      storageKey: 'uploads/avatar/user/avatar.png',
-      url: 'http://localhost:9000/studywithus-media/uploads/avatar/user/avatar.png',
-    });
-    const updatedWithAvatar: User = {
+    vi.mocked(mediaService.uploadImage)
+      .mockResolvedValueOnce({
+        id: 'media-123',
+        ownerId: mockUser.id,
+        purpose: 'AVATAR',
+        status: 'CONFIRMED',
+        storageKey: 'uploads/avatar/user/avatar.png',
+        url: 'http://localhost:9000/studywithus-media/uploads/avatar/user/avatar.png',
+      })
+      .mockResolvedValueOnce({
+        id: 'media-banner-456',
+        ownerId: mockUser.id,
+        purpose: 'USER_BANNER',
+        status: 'CONFIRMED',
+        storageKey: 'uploads/user-banner/user/banner.png',
+        url: 'http://localhost:9000/studywithus-media/uploads/user-banner/user/banner.png',
+      });
+
+    const updatedWithMedia: User = {
       ...mockUser,
       avatarUrl: 'http://localhost:9000/studywithus-media/uploads/avatar/user/avatar.png',
+      bannerUrl: 'http://localhost:9000/studywithus-media/uploads/user-banner/user/banner.png',
     };
-    vi.mocked(userService.uploadAvatar).mockResolvedValue(updatedWithAvatar);
+    vi.mocked(userService.uploadAvatar).mockResolvedValue(updatedWithMedia);
+    vi.mocked(userService.uploadBanner).mockResolvedValue(updatedWithMedia);
+    vi.mocked(userService.updateProfile).mockResolvedValue(updatedWithMedia);
 
     renderComponent();
 
@@ -169,20 +185,60 @@ describe('ProfilePage', () => {
 
     fireEvent.click(screen.getByText('Editar Perfil'));
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('Selecionar foto de perfil')).toBeInTheDocument();
-    });
+    const avatarInput = screen.getByLabelText('Selecionar foto de perfil') as HTMLInputElement;
+    const avatarFile = new File(['dummy-png'], 'avatar.png', { type: 'image/png' });
+    fireEvent.change(avatarInput, { target: { files: [avatarFile] } });
 
-    const fileInput = screen.getByLabelText('Selecionar foto de perfil') as HTMLInputElement;
-    const file = new File(['dummy-png'], 'avatar.png', { type: 'image/png' });
-    fireEvent.change(fileInput, { target: { files: [file] } });
+    const bannerInput = screen.getByLabelText('Selecionar banner do perfil') as HTMLInputElement;
+    const bannerFile = new File(['dummy-banner'], 'banner.png', { type: 'image/png' });
+    fireEvent.change(bannerInput, { target: { files: [bannerFile] } });
+
+    fireEvent.click(screen.getByText('Salvar Alterações'));
 
     await waitFor(() => {
-      expect(mediaService.uploadImage).toHaveBeenCalledWith(file, 'AVATAR');
+      expect(mediaService.uploadImage).toHaveBeenCalledWith(avatarFile, 'AVATAR');
       expect(userService.uploadAvatar).toHaveBeenCalledWith('media-123');
-      expect(mockAuthContext.updateUser).toHaveBeenCalledWith(updatedWithAvatar);
-      expect(screen.getByText('Foto de perfil atualizada com sucesso!')).toBeInTheDocument();
+      expect(mediaService.uploadImage).toHaveBeenCalledWith(bannerFile, 'USER_BANNER');
+      expect(userService.uploadBanner).toHaveBeenCalledWith('media-banner-456');
+      expect(mockAuthContext.updateUser).toHaveBeenCalledWith(updatedWithMedia);
+      expect(screen.getByText('Perfil atualizado com sucesso!')).toBeInTheDocument();
     });
+  });
+
+  it('renders custom banner and opens/closes ImageLightboxModal for banner and avatar', async () => {
+    const userWithMedia: User = {
+      ...mockUser,
+      avatarUrl: 'https://cdn.example.com/avatar.webp',
+      bannerUrl: 'https://cdn.example.com/banner.webp',
+    };
+    vi.mocked(userService.getProfile).mockResolvedValue(userWithMedia);
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByAltText('Banner de Mariana Silva')).toBeInTheDocument();
+    });
+
+    const bannerImg = screen.getByAltText('Banner de Mariana Silva') as HTMLImageElement;
+    expect(bannerImg).toHaveAttribute('src', 'https://cdn.example.com/banner.webp');
+
+    // Open banner lightbox
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar banner do perfil' }));
+    const bannerDialog = screen.getByRole('dialog', { name: 'Banner de Mariana Silva' });
+    expect(bannerDialog).toBeInTheDocument();
+
+    // Click outside (backdrop) closes lightbox
+    fireEvent.click(bannerDialog);
+    expect(screen.queryByRole('dialog', { name: 'Banner de Mariana Silva' })).not.toBeInTheDocument();
+
+    // Open avatar lightbox
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar foto de perfil' }));
+    const avatarDialog = screen.getByRole('dialog', { name: 'Mariana Silva' });
+    expect(avatarDialog).toBeInTheDocument();
+
+    // Click outside closes lightbox
+    fireEvent.click(avatarDialog);
+    expect(screen.queryByRole('dialog', { name: 'Mariana Silva' })).not.toBeInTheDocument();
   });
 
   it('renders standalone posts on profile with Post pessoal badge and CommentSection', async () => {

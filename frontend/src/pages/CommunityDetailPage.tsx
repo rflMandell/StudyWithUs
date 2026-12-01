@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -15,20 +15,19 @@ import {
   BookOpen,
   Trophy,
   Flame,
-  Camera,
   Clock,
 } from 'lucide-react';
 import { Community, CommunityJoinRequest, CommunityMember, CommunityRole } from '../types/community';
 import { CommunityStreak } from '../types/streak';
 import { communityService } from '../services/communityService';
-import { mediaService } from '../services/mediaService';
 import { streakService } from '../services/streakService';
 import { AppShell } from '../components/AppShell';
 import { UserSearchBar } from '../components/UserSearchBar';
 import { AlertError } from '../components/AlertError';
 import { CheckinFeed } from '../components/CheckinFeed';
 import { RankingView } from '../components/RankingView';
-import { CommunitySettingsTab } from '../components/CommunitySettingsTab';
+import { CommunitySettingsModal } from '../components/CommunitySettingsModal';
+import { ImageLightboxModal } from '../components/ImageLightboxModal';
 import { useAuth } from '../hooks/useAuth';
 
 export const CommunityDetailPage: React.FC = () => {
@@ -40,17 +39,14 @@ export const CommunityDetailPage: React.FC = () => {
   const [joinRequests, setJoinRequests] = useState<CommunityJoinRequest[]>([]);
   const [communityStreak, setCommunityStreak] = useState<CommunityStreak | null>(null);
   const [hasPendingRequest, setHasPendingRequest] = useState(false);
-  const [activeTab, setActiveTab] = useState<'feed' | 'ranking' | 'members' | 'requests' | 'settings'>('feed');
+  const [activeTab, setActiveTab] = useState<'feed' | 'ranking' | 'members' | 'requests'>('feed');
 
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [isUploadingBanner, setIsUploadingBanner] = useState(false);
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; alt: string } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const bannerInputRef = useRef<HTMLInputElement>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const isOwner = community?.currentUserRole === 'OWNER';
   const isAdmin = community?.currentUserRole === 'ADMIN' || isOwner;
@@ -202,58 +198,6 @@ export const CommunityDetailPage: React.FC = () => {
     }
   };
 
-  const handleQuickBannerChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !community) return;
-
-    setError(null);
-    setStatusMessage(null);
-    setIsUploadingBanner(true);
-    try {
-      mediaService.validateImageFile(file);
-      const uploaded = await mediaService.uploadImage(file, 'COMMUNITY_BANNER', community.id);
-      const updated = await communityService.uploadCommunityBanner(community.id, uploaded.id);
-      setCommunity(updated);
-      setStatusMessage('Banner da comunidade atualizado com sucesso!');
-    } catch (err: any) {
-      const msg =
-        err.response?.data?.message ||
-        err.response?.data?.code ||
-        err.message ||
-        'Erro ao atualizar banner da comunidade.';
-      setError(msg);
-    } finally {
-      setIsUploadingBanner(false);
-    }
-  };
-
-  const handleQuickPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !community) return;
-
-    setError(null);
-    setStatusMessage(null);
-    setIsUploadingPhoto(true);
-    try {
-      mediaService.validateImageFile(file);
-      const uploaded = await mediaService.uploadImage(file, 'COMMUNITY_COVER', community.id);
-      const updated = await communityService.uploadCommunityPhoto(community.id, uploaded.id);
-      setCommunity(updated);
-      setStatusMessage('Foto da comunidade atualizada com sucesso!');
-    } catch (err: any) {
-      const msg =
-        err.response?.data?.message ||
-        err.response?.data?.code ||
-        err.message ||
-        'Erro ao atualizar foto da comunidade.';
-      setError(msg);
-    } finally {
-      setIsUploadingPhoto(false);
-    }
-  };
-
   const canManageMember = (targetMember: CommunityMember) => {
     if (!isAdmin) return false;
     if (targetMember.userId === user?.id) return false;
@@ -300,10 +244,31 @@ export const CommunityDetailPage: React.FC = () => {
             <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: '2rem' }}>
               {/* Top Banner */}
               <div
+                role={community.bannerUrl ? 'button' : undefined}
+                tabIndex={community.bannerUrl ? 0 : undefined}
+                aria-label={community.bannerUrl ? 'Ampliar banner da comunidade' : undefined}
+                onClick={() => {
+                  if (community.bannerUrl) {
+                    setLightboxImage({
+                      url: community.bannerUrl,
+                      alt: `Banner da comunidade ${community.name}`,
+                    });
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (community.bannerUrl && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setLightboxImage({
+                      url: community.bannerUrl,
+                      alt: `Banner da comunidade ${community.name}`,
+                    });
+                  }
+                }}
                 style={{
                   height: '180px',
                   position: 'relative',
                   background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 50%, var(--lilac) 100%)',
+                  cursor: community.bannerUrl ? 'pointer' : 'default',
                 }}
               >
                 {community.bannerUrl && (
@@ -313,43 +278,31 @@ export const CommunityDetailPage: React.FC = () => {
                     style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                   />
                 )}
-
-                {isOwner && (
-                  <>
-                    <input
-                      ref={bannerInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleQuickBannerChange}
-                      style={{ display: 'none' }}
-                      aria-label="Selecionar banner da comunidade"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => bannerInputRef.current?.click()}
-                      disabled={isUploadingBanner}
-                      className="btn btn-secondary"
-                      style={{
-                        position: 'absolute',
-                        bottom: '0.75rem',
-                        right: '0.75rem',
-                        width: 'auto',
-                        padding: '0.45rem 0.85rem',
-                        fontSize: '0.825rem',
-                        gap: '0.4rem',
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
-                      }}
-                    >
-                      <Camera size={14} />
-                      <span>{isUploadingBanner ? 'Enviando...' : 'Alterar banner'}</span>
-                    </button>
-                  </>
-                )}
               </div>
 
               {/* Header Content */}
               <div style={{ padding: '0 1.5rem 1.5rem' }}>
                 <div
+                  role={community.imageUrl ? 'button' : undefined}
+                  tabIndex={community.imageUrl ? 0 : undefined}
+                  aria-label={community.imageUrl ? 'Ampliar foto da comunidade' : undefined}
+                  onClick={() => {
+                    if (community.imageUrl) {
+                      setLightboxImage({
+                        url: community.imageUrl,
+                        alt: `Foto da comunidade ${community.name}`,
+                      });
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (community.imageUrl && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      setLightboxImage({
+                        url: community.imageUrl,
+                        alt: `Foto da comunidade ${community.name}`,
+                      });
+                    }
+                  }}
                   style={{
                     width: '84px',
                     height: '84px',
@@ -361,6 +314,7 @@ export const CommunityDetailPage: React.FC = () => {
                     backgroundColor: 'var(--primary-light)',
                     color: 'var(--primary)',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                    cursor: community.imageUrl ? 'pointer' : 'default',
                   }}
                 >
                   <div
@@ -384,43 +338,6 @@ export const CommunityDetailPage: React.FC = () => {
                       <Users size={34} />
                     )}
                   </div>
-
-                  {isOwner && (
-                    <>
-                      <input
-                        ref={photoInputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handleQuickPhotoChange}
-                        style={{ display: 'none' }}
-                        aria-label="Selecionar foto da comunidade"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Alterar foto da comunidade"
-                        title="Alterar foto da comunidade"
-                        onClick={() => photoInputRef.current?.click()}
-                        disabled={isUploadingPhoto}
-                        style={{
-                          position: 'absolute',
-                          bottom: '-6px',
-                          right: '-6px',
-                          width: '28px',
-                          height: '28px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--primary)',
-                          color: '#ffffff',
-                          border: '2px solid var(--bg-card)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: isUploadingPhoto ? 'wait' : 'pointer',
-                        }}
-                      >
-                        <Camera size={14} />
-                      </button>
-                    </>
-                  )}
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
@@ -512,7 +429,7 @@ export const CommunityDetailPage: React.FC = () => {
                         {isOwner && (
                           <button
                             type="button"
-                            onClick={() => setActiveTab('settings')}
+                            onClick={() => setIsSettingsOpen(true)}
                             className="btn btn-secondary"
                             style={{ width: 'auto', gap: '0.35rem' }}
                           >
@@ -607,25 +524,6 @@ export const CommunityDetailPage: React.FC = () => {
                 >
                   <Clock size={16} style={{ marginRight: '0.4rem', verticalAlign: 'middle' }} />
                   Solicitações Pendentes ({joinRequests.length})
-                </button>
-              )}
-
-              {isOwner && (
-                <button
-                  onClick={() => setActiveTab('settings')}
-                  className="btn"
-                  style={{
-                    width: 'auto',
-                    backgroundColor: activeTab === 'settings' ? 'var(--primary)' : 'transparent',
-                    color: activeTab === 'settings' ? '#fff' : 'var(--text-muted)',
-                    border: 'none',
-                    padding: '0.5rem 1rem',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Settings size={16} style={{ marginRight: '0.4rem', verticalAlign: 'middle' }} />
-                  Configurações
                 </button>
               )}
             </div>
@@ -787,12 +685,24 @@ export const CommunityDetailPage: React.FC = () => {
                 )}
               </div>
             )}
-            {activeTab === 'settings' && isOwner && (
-              <CommunitySettingsTab
+            {isOwner && (
+              <CommunitySettingsModal
+                isOpen={isSettingsOpen}
                 community={community}
-                onUpdated={(updated) => setCommunity(updated)}
+                onClose={() => setIsSettingsOpen(false)}
+                onUpdated={(updated) => {
+                  setCommunity(updated);
+                  setStatusMessage('Configurações da comunidade atualizadas com sucesso!');
+                }}
               />
             )}
+
+            <ImageLightboxModal
+              isOpen={Boolean(lightboxImage)}
+              imageUrl={lightboxImage?.url}
+              alt={lightboxImage?.alt ?? ''}
+              onClose={() => setLightboxImage(null)}
+            />
           </div>
         ) : null}
       </div>

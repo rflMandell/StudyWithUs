@@ -7,6 +7,7 @@ import com.studywithus.identity.application.GetUserProfileUseCase;
 import com.studywithus.identity.application.SearchUsersUseCase;
 import com.studywithus.identity.application.UpdateAccountPrivacyUseCase;
 import com.studywithus.identity.application.UpdateUserAvatarUseCase;
+import com.studywithus.identity.application.UpdateUserBannerUseCase;
 import com.studywithus.identity.application.UpdateUserProfileUseCase;
 import com.studywithus.identity.application.UserProfileResult;
 import com.studywithus.identity.domain.UserStatus;
@@ -42,6 +43,7 @@ public class UserController {
     private final SearchUsersUseCase searchUsersUseCase;
     private final UpdateUserProfileUseCase updateUserProfileUseCase;
     private final UpdateUserAvatarUseCase updateUserAvatarUseCase;
+    private final UpdateUserBannerUseCase updateUserBannerUseCase;
     private final ChangePasswordUseCase changePasswordUseCase;
     private final UpdateAccountPrivacyUseCase updateAccountPrivacyUseCase;
     private final DeactivateAccountUseCase deactivateAccountUseCase;
@@ -69,6 +71,15 @@ public class UserController {
             @AuthenticationPrincipal SecurityUserPrincipal principal
     ) {
         UserProfileResult result = updateUserAvatarUseCase.execute(principal.getId(), request.mediaId());
+        return ResponseEntity.ok(UserProfileResponse.from(result));
+    }
+
+    @PostMapping("/me/banner/upload")
+    public ResponseEntity<UserProfileResponse> uploadBanner(
+            @Valid @RequestBody UpdateBannerRequest request,
+            @AuthenticationPrincipal SecurityUserPrincipal principal
+    ) {
+        UserProfileResult result = updateUserBannerUseCase.execute(principal.getId(), request.mediaId());
         return ResponseEntity.ok(UserProfileResponse.from(result));
     }
 

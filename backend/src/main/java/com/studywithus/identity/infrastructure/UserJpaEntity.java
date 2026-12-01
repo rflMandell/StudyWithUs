@@ -49,6 +49,9 @@ public class UserJpaEntity {
     @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;
 
+    @Column(name = "banner_url", columnDefinition = "TEXT")
+    private String bannerUrl;
+
     @Column(length = 150)
     private String institution;
 
@@ -100,6 +103,7 @@ public class UserJpaEntity {
                 .email(email)
                 .birthDate(birthDate)
                 .avatarUrl(avatarUrl)
+                .bannerUrl(bannerUrl)
                 .institution(institution)
                 .course(course)
                 .studyGoal(studyGoal)
@@ -124,6 +128,7 @@ public class UserJpaEntity {
                 .email(user.getEmail())
                 .birthDate(user.getBirthDate())
                 .avatarUrl(user.getAvatarUrl())
+                .bannerUrl(user.getBannerUrl())
                 .institution(user.getInstitution())
                 .course(user.getCourse())
                 .studyGoal(user.getStudyGoal())

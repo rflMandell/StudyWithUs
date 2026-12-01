@@ -22,7 +22,9 @@ public record UpdateUserProfileRequest(
         @Size(max = 255, message = "Study goal must not exceed 255 characters")
         String studyGoal,
 
-        LocalDate birthDate
+        LocalDate birthDate,
+
+        Boolean removeBanner
 ) {
     public UpdateUserProfileCommand toCommand(UUID userId) {
         return new UpdateUserProfileCommand(
@@ -32,7 +34,8 @@ public record UpdateUserProfileRequest(
                 institution,
                 course,
                 studyGoal,
-                birthDate
+                birthDate,
+                removeBanner
         );
     }
 }

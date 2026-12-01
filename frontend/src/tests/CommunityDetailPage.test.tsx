@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CommunityDetailPage } from '../pages/CommunityDetailPage';
 import { communityService } from '../services/communityService';
-import { mediaService } from '../services/mediaService';
 import { checkinService } from '../services/checkinService';
 import { rankingService } from '../services/rankingService';
 import { streakService } from '../services/streakService';
@@ -354,7 +353,7 @@ describe('CommunityDetailPage', () => {
     });
   });
 
-  it('shows Configurações tab and quick photo/banner edit buttons only for OWNER', async () => {
+  it('shows a single Configurações button only for OWNER and no quick photo/banner edit buttons', async () => {
     vi.mocked(communityService.listMembers).mockResolvedValue({
       content: mockMembers,
       page: 0,
@@ -372,7 +371,7 @@ describe('CommunityDetailPage', () => {
       hasNext: false,
     });
 
-    // OWNER sees Configurações and quick edit buttons
+    // OWNER sees exactly 1 Configurações button (top) and no quick edit buttons
     vi.mocked(communityService.getCommunityDetails).mockResolvedValue({
       ...mockCommunity,
       currentUserRole: 'OWNER',
@@ -380,9 +379,10 @@ describe('CommunityDetailPage', () => {
     const { unmount } = renderDetail();
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /Configurações/i }).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByRole('button', { name: 'Alterar foto da comunidade' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Alterar banner' })).toBeInTheDocument();
+      const settingsButtons = screen.getAllByRole('button', { name: /Configurações/i });
+      expect(settingsButtons).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Alterar foto da comunidade' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Alterar banner' })).not.toBeInTheDocument();
     });
     unmount();
 
@@ -407,7 +407,7 @@ describe('CommunityDetailPage', () => {
     }
   });
 
-  it('clicking Configurações renders CommunitySettingsTab', async () => {
+  it('clicking Configurações opens the settings overlay modal and closes on close button or backdrop', async () => {
     vi.mocked(communityService.getCommunityDetails).mockResolvedValue(mockCommunity);
     vi.mocked(communityService.listMembers).mockResolvedValue({
       content: mockMembers,
@@ -429,20 +429,33 @@ describe('CommunityDetailPage', () => {
     renderDetail();
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /Configurações/i }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('button', { name: /Configurações/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Configurações/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Configurações/i }));
 
     await waitFor(() => {
+      const dialog = screen.getByRole('dialog', { name: 'Configurações da comunidade' });
+      expect(dialog).toBeInTheDocument();
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
       expect(screen.getByText('Configurações da Comunidade')).toBeInTheDocument();
       expect(screen.getByLabelText('Nome *')).toHaveValue('Comunidade de Redes');
       expect(screen.getByRole('button', { name: /Salvar alterações/i })).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar configurações' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Configurações da comunidade' })).not.toBeInTheDocument();
+    });
   });
 
-  it('uploads quick photo and quick banner in header for OWNER', async () => {
-    vi.mocked(communityService.getCommunityDetails).mockResolvedValue(mockCommunity);
+  it('clicking community banner or photo opens ImageLightboxModal and clicking outside closes it', async () => {
+    vi.mocked(communityService.getCommunityDetails).mockResolvedValue({
+      ...mockCommunity,
+      imageUrl: 'https://example.com/community-cover.webp',
+      bannerUrl: 'https://example.com/community-banner.webp',
+    });
     vi.mocked(communityService.listMembers).mockResolvedValue({
       content: mockMembers,
       page: 0,
@@ -460,72 +473,29 @@ describe('CommunityDetailPage', () => {
       hasNext: false,
     });
 
-    const photoFile = new File(['photo'], 'photo.png', { type: 'image/png' });
-    const bannerFile = new File(['banner'], 'banner.png', { type: 'image/png' });
-
-    vi.mocked(mediaService.uploadImage)
-      .mockResolvedValueOnce({
-        id: 'media-photo-1',
-        ownerId: 'owner-id',
-        purpose: 'COMMUNITY_COVER',
-        status: 'CONFIRMED',
-        storageKey: 'uploads/photo.webp',
-        url: 'https://example.com/new-photo.webp',
-      })
-      .mockResolvedValueOnce({
-        id: 'media-banner-1',
-        ownerId: 'owner-id',
-        purpose: 'COMMUNITY_BANNER',
-        status: 'CONFIRMED',
-        storageKey: 'uploads/banner.webp',
-        url: 'https://example.com/new-banner.webp',
-      });
-
-    vi.mocked(communityService.uploadCommunityPhoto).mockResolvedValue({
-      ...mockCommunity,
-      imageUrl: 'https://example.com/new-photo.webp',
-    });
-    vi.mocked(communityService.uploadCommunityBanner).mockResolvedValue({
-      ...mockCommunity,
-      imageUrl: 'https://example.com/new-photo.webp',
-      bannerUrl: 'https://example.com/new-banner.webp',
-    });
-
     renderDetail();
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Selecionar foto da comunidade')).toBeInTheDocument();
-      expect(screen.getByLabelText('Selecionar banner da comunidade')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ampliar banner da comunidade' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ampliar foto da comunidade' })).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText('Selecionar foto da comunidade'), {
-      target: { files: [photoFile] },
-    });
+    // Open banner lightbox
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar banner da comunidade' }));
+    const bannerDialog = screen.getByRole('dialog', { name: 'Banner da comunidade Comunidade de Redes' });
+    expect(bannerDialog).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(mediaService.validateImageFile).toHaveBeenCalledWith(photoFile);
-      expect(mediaService.uploadImage).toHaveBeenCalledWith(photoFile, 'COMMUNITY_COVER', 'comm-10');
-      expect(communityService.uploadCommunityPhoto).toHaveBeenCalledWith('comm-10', 'media-photo-1');
-      expect(screen.getByRole('status')).toHaveTextContent('Foto da comunidade atualizada com sucesso!');
-      expect(screen.getByAltText('Foto da comunidade Comunidade de Redes')).toHaveAttribute(
-        'src',
-        'https://example.com/new-photo.webp'
-      );
-    });
+    // Click outside image closes lightbox
+    fireEvent.click(bannerDialog);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Selecionar banner da comunidade'), {
-      target: { files: [bannerFile] },
-    });
+    // Open photo lightbox
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar foto da comunidade' }));
+    const photoDialog = screen.getByRole('dialog', { name: 'Foto da comunidade Comunidade de Redes' });
+    expect(photoDialog).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(mediaService.validateImageFile).toHaveBeenCalledWith(bannerFile);
-      expect(mediaService.uploadImage).toHaveBeenCalledWith(bannerFile, 'COMMUNITY_BANNER', 'comm-10');
-      expect(communityService.uploadCommunityBanner).toHaveBeenCalledWith('comm-10', 'media-banner-1');
-      expect(screen.getByRole('status')).toHaveTextContent('Banner da comunidade atualizado com sucesso!');
-      expect(screen.getByAltText('Banner da comunidade Comunidade de Redes')).toHaveAttribute(
-        'src',
-        'https://example.com/new-banner.webp'
-      );
-    });
+    // Click outside image closes lightbox
+    fireEvent.click(photoDialog);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

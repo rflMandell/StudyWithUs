@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Award,
   BookOpen,
-  Camera,
   Check,
   CheckCircle2,
   Clock,
@@ -12,24 +11,23 @@ import {
   Lock,
   School,
   Sparkles,
-  Upload,
   UserCheck,
   UserPlus,
   Users,
   X,
-  Save,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { AppShell } from '../components/AppShell';
 import { UserSearchBar } from '../components/UserSearchBar';
 import { getAvatarBorderStyle } from '../utils/levelCosmetics';
-import { FollowRequestItem, FollowStatus, User, UpdateUserData, UserBadge } from '../types/auth';
+import { FollowRequestItem, FollowStatus, User, UserBadge } from '../types/auth';
 import { FeedItem } from '../types/feed';
 import { userService } from '../services/userService';
 import { followService } from '../services/followService';
-import { mediaService } from '../services/mediaService';
 import { AlertError } from '../components/AlertError';
 import { CommentSection } from '../components/CommentSection';
+import { EditProfileModal } from '../components/EditProfileModal';
+import { ImageLightboxModal } from '../components/ImageLightboxModal';
 
 export const ProfilePage: React.FC = () => {
   const { user: authUser, updateUser } = useAuth();
@@ -48,23 +46,10 @@ export const ProfilePage: React.FC = () => {
   const [pendingRequests, setPendingRequests] = useState<FollowRequestItem[]>([]);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; alt: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
-
-  // Form state
-  const [formData, setFormData] = useState<UpdateUserData>({
-    name: '',
-    bio: '',
-    institution: '',
-    course: '',
-    studyGoal: '',
-    birthDate: '',
-  });
 
   const loadProfile = async () => {
     setIsLoading(true);
@@ -78,15 +63,6 @@ export const ProfilePage: React.FC = () => {
       const targetId = isOwnProfile ? authUser?.id : userId;
       const data = await userService.getProfile(targetId);
       setProfile(data);
-
-      setFormData({
-        name: data.name || '',
-        bio: data.bio || '',
-        institution: data.institution || '',
-        course: data.course || '',
-        studyGoal: data.studyGoal || '',
-        birthDate: data.birthDate || '',
-      });
 
       let resolvedStatus: FollowStatus | null = null;
       if (!isOwnProfile && data.id) {
@@ -156,82 +132,6 @@ export const ProfilePage: React.FC = () => {
   useEffect(() => {
     loadProfile();
   }, [userId, authUser?.id]);
-
-  useEffect(() => {
-    if (!isAvatarModalOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsAvatarModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAvatarModalOpen]);
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    setIsUploadingAvatar(true);
-    setError(null);
-    setSuccessMessage(null);
-
-    try {
-      const uploaded = await mediaService.uploadImage(file, 'AVATAR');
-      const updated = await userService.uploadAvatar(uploaded.id);
-      setProfile(updated);
-      updateUser(updated);
-      setSuccessMessage('Foto de perfil atualizada com sucesso!');
-    } catch (err: any) {
-      const msg =
-        err.response?.data?.message ||
-        err.response?.data?.code ||
-        err.message ||
-        'Erro ao enviar foto de perfil.';
-      setError(msg);
-    } finally {
-      setIsUploadingAvatar(false);
-    }
-  };
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name?.trim()) {
-      setError('O nome é obrigatório.');
-      return;
-    }
-
-    setIsSaving(true);
-    setError(null);
-    setSuccessMessage(null);
-
-    try {
-      const updated = await userService.updateProfile({
-        name: formData.name.trim(),
-        bio: formData.bio?.trim() || undefined,
-        institution: formData.institution?.trim() || undefined,
-        course: formData.course?.trim() || undefined,
-        studyGoal: formData.studyGoal?.trim() || undefined,
-        birthDate: formData.birthDate || undefined,
-      });
-
-      setProfile(updated);
-      updateUser(updated);
-      setIsEditing(false);
-      setSuccessMessage('Perfil atualizado com sucesso!');
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.response?.data?.code || 'Erro ao atualizar perfil.';
-      setError(msg);
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const handleFollowToggle = async () => {
     if (!profile || isFollowLoading) return;
@@ -344,372 +244,241 @@ export const ProfilePage: React.FC = () => {
         )}
 
         {/* Profile Card Header */}
-        <div className="card" style={{ marginBottom: '2rem' }}>
+        <div className="card" style={{ marginBottom: '2rem', padding: 0, overflow: 'hidden' }}>
+          {/* Twitter-style Banner */}
           <div
+            role={profile.bannerUrl ? 'button' : undefined}
+            tabIndex={profile.bannerUrl ? 0 : undefined}
+            title={profile.bannerUrl ? 'Ampliar banner do perfil' : undefined}
+            aria-label={profile.bannerUrl ? 'Ampliar banner do perfil' : undefined}
+            onClick={() => {
+              if (profile.bannerUrl) {
+                setLightboxImage({
+                  url: profile.bannerUrl,
+                  alt: `Banner de ${profile.name}`,
+                });
+              }
+            }}
+            onKeyDown={(e) => {
+              if (profile.bannerUrl && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                setLightboxImage({
+                  url: profile.bannerUrl,
+                  alt: `Banner de ${profile.name}`,
+                });
+              }
+            }}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '1.5rem',
+              height: '180px',
+              width: '100%',
+              background: 'linear-gradient(135deg, var(--primary-light) 0%, #ddd6fe 50%, var(--bg-secondary) 100%)',
+              cursor: profile.bannerUrl ? 'pointer' : 'default',
+              overflow: 'hidden',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-              <div style={{ position: 'relative', flexShrink: 0 }}>
-                <div
-                  role={!isEditing && profile.avatarUrl ? 'button' : undefined}
-                  tabIndex={!isEditing && profile.avatarUrl ? 0 : undefined}
-                  title={!isEditing && profile.avatarUrl ? 'Ampliar foto de perfil' : undefined}
-                  aria-label={!isEditing && profile.avatarUrl ? 'Ampliar foto de perfil' : undefined}
-                  onClick={() => {
-                    if (!isEditing && profile.avatarUrl) {
-                      setIsAvatarModalOpen(true);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (!isEditing && profile.avatarUrl && (e.key === 'Enter' || e.key === ' ')) {
-                      e.preventDefault();
-                      setIsAvatarModalOpen(true);
-                    }
-                  }}
-                  style={{
-                    width: '76px',
-                    height: '76px',
-                    borderRadius: '50%',
-                    backgroundColor: 'var(--primary-light)',
-                    color: 'var(--primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    fontSize: '2rem',
-                    overflow: 'hidden',
-                    border: getAvatarBorderStyle(profile.activeAvatarBorder),
-                    cursor: !isEditing && profile.avatarUrl ? 'pointer' : 'default',
-                  }}
-                >
-                  {profile.avatarUrl ? (
-                    <img
-                      src={profile.avatarUrl}
-                      alt={profile.name}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    profile.name.charAt(0).toUpperCase()
-                  )}
-                </div>
-                {isOwnProfile && isEditing && (
-                  <>
-                    <input
-                      ref={avatarInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleAvatarFileChange}
-                      style={{ display: 'none' }}
-                      aria-label="Selecionar foto de perfil"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => avatarInputRef.current?.click()}
-                      disabled={isUploadingAvatar}
-                      title="Alterar foto de perfil"
-                      style={{
-                        position: 'absolute',
-                        bottom: 0,
-                        right: 0,
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--primary)',
-                        color: '#ffffff',
-                        border: '2px solid #ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: isUploadingAvatar ? 'wait' : 'pointer',
-                      }}
-                    >
-                      <Camera size={14} />
-                    </button>
-                  </>
+            {profile.bannerUrl && (
+              <img
+                src={profile.bannerUrl}
+                alt={`Banner de ${profile.name}`}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+            )}
+          </div>
+
+          <div style={{ padding: '0 1.5rem 1.5rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+                gap: '1rem',
+                marginBottom: '0.85rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div
+                role={profile.avatarUrl ? 'button' : undefined}
+                tabIndex={profile.avatarUrl ? 0 : undefined}
+                title={profile.avatarUrl ? 'Ampliar foto de perfil' : undefined}
+                aria-label={profile.avatarUrl ? 'Ampliar foto de perfil' : undefined}
+                onClick={() => {
+                  if (profile.avatarUrl) {
+                    setLightboxImage({
+                      url: profile.avatarUrl,
+                      alt: profile.name,
+                    });
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (profile.avatarUrl && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setLightboxImage({
+                      url: profile.avatarUrl,
+                      alt: profile.name,
+                    });
+                  }
+                }}
+                style={{
+                  width: '88px',
+                  height: '88px',
+                  marginTop: '-44px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--primary-light)',
+                  color: 'var(--primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 700,
+                  fontSize: '2.1rem',
+                  overflow: 'hidden',
+                  border: getAvatarBorderStyle(profile.activeAvatarBorder),
+                  boxShadow: '0 0 0 4px var(--bg-card)',
+                  cursor: profile.avatarUrl ? 'pointer' : 'default',
+                  flexShrink: 0,
+                  position: 'relative',
+                }}
+              >
+                {profile.avatarUrl ? (
+                  <img
+                    src={profile.avatarUrl}
+                    alt={profile.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  profile.name.charAt(0).toUpperCase()
                 )}
               </div>
 
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em' }}>
-                    {profile.name}
-                  </h1>
-                  {!isRestrictedPrivateProfile && (
-                    <>
-                      <span
-                        style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          backgroundColor: '#ecfdf5',
-                          color: '#059669',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: '9999px',
-                        }}
-                      >
-                        Ativo
-                      </span>
-                      {profile.level != null && (
-                        <span
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            backgroundColor: 'var(--primary-light)',
-                            color: 'var(--primary)',
-                            padding: '0.15rem 0.55rem',
-                            borderRadius: '9999px',
-                          }}
-                        >
-                          Nível {profile.level} {profile.activeTitle ? `• ${profile.activeTitle}` : ''}
-                        </span>
+              <div style={{ paddingTop: '0.75rem' }}>
+                {isOwnProfile ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditModalOpen(true)}
+                    className="btn btn-primary"
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem', width: 'auto' }}
+                  >
+                    <Edit3 size={16} />
+                    Editar Perfil
+                  </button>
+                ) : (
+                  followStatus &&
+                  followStatus !== 'SELF' && (
+                    <button
+                      type="button"
+                      onClick={handleFollowToggle}
+                      disabled={isFollowLoading}
+                      className={followStatus === 'NONE' ? 'btn btn-primary' : 'btn btn-secondary'}
+                      style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem', width: 'auto' }}
+                    >
+                      {followStatus === 'FOLLOWING' ? (
+                        <>
+                          <UserCheck size={16} />
+                          <span>Seguindo</span>
+                        </>
+                      ) : followStatus === 'REQUESTED' ? (
+                        <>
+                          <Clock size={16} />
+                          <span>Solicitado</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus size={16} />
+                          <span>{profile.isPrivate ? 'Solicitar para seguir' : 'Seguir'}</span>
+                        </>
                       )}
-                    </>
-                  )}
-                </div>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginTop: '0.15rem' }}>
-                  @{profile.username}
-                </p>
-                {followersCount !== null && followingCount !== null && (
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                    <strong style={{ color: 'var(--text-main)' }}>{followersCount}</strong> seguidores •{' '}
-                    <strong style={{ color: 'var(--text-main)' }}>{followingCount}</strong> seguindo
-                  </p>
-                )}
-                {!isRestrictedPrivateProfile && profile.level != null && profile.nextLevelXp != null && (
-                  <div style={{ marginTop: '0.6rem', maxWidth: '320px' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: '0.75rem',
-                        color: 'var(--text-muted)',
-                        marginBottom: '0.25rem',
-                      }}
-                    >
-                      <span>XP: {profile.currentLevelXp ?? 0} / {profile.nextLevelXp}</span>
-                      <span>{profile.progressPercent ?? 0}%</span>
-                    </div>
-                    <div
-                      style={{
-                        width: '100%',
-                        height: '8px',
-                        backgroundColor: 'var(--bg-secondary)',
-                        borderRadius: '9999px',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: `${Math.min(Math.max(profile.progressPercent ?? 0, 0), 100)}%`,
-                          height: '100%',
-                          backgroundColor: 'var(--primary)',
-                          borderRadius: '9999px',
-                          transition: 'width 0.3s ease',
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-                {profile.bio && (
-                  <p style={{ marginTop: '0.5rem', fontSize: '0.95rem', color: 'var(--text-main)', maxWidth: '600px' }}>
-                    {profile.bio}
-                  </p>
+                    </button>
+                  )
                 )}
               </div>
             </div>
 
-            {isOwnProfile ? (
-              <button
-                onClick={() => setIsEditing(!isEditing)}
-                className={isEditing ? 'btn btn-secondary' : 'btn btn-primary'}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}
-              >
-                {isEditing ? (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em' }}>
+                  {profile.name}
+                </h1>
+                {!isRestrictedPrivateProfile && (
                   <>
-                    <X size={16} />
-                    Cancelar
-                  </>
-                ) : (
-                  <>
-                    <Edit3 size={16} />
-                    Editar Perfil
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        backgroundColor: '#ecfdf5',
+                        color: '#059669',
+                        padding: '0.15rem 0.5rem',
+                        borderRadius: '9999px',
+                      }}
+                    >
+                      Ativo
+                    </span>
+                    {profile.level != null && (
+                      <span
+                        style={{
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          backgroundColor: 'var(--primary-light)',
+                          color: 'var(--primary)',
+                          padding: '0.15rem 0.55rem',
+                          borderRadius: '9999px',
+                        }}
+                      >
+                        Nível {profile.level} {profile.activeTitle ? `• ${profile.activeTitle}` : ''}
+                      </span>
+                    )}
                   </>
                 )}
-              </button>
-            ) : (
-              followStatus &&
-              followStatus !== 'SELF' && (
-                <button
-                  type="button"
-                  onClick={handleFollowToggle}
-                  disabled={isFollowLoading}
-                  className={followStatus === 'NONE' ? 'btn btn-primary' : 'btn btn-secondary'}
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem', width: 'auto' }}
-                >
-                  {followStatus === 'FOLLOWING' ? (
-                    <>
-                      <UserCheck size={16} />
-                      <span>Seguindo</span>
-                    </>
-                  ) : followStatus === 'REQUESTED' ? (
-                    <>
-                      <Clock size={16} />
-                      <span>Solicitado</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus size={16} />
-                      <span>{profile.isPrivate ? 'Solicitar para seguir' : 'Seguir'}</span>
-                    </>
-                  )}
-                </button>
-              )
-            )}
-          </div>
-
-          {/* Edit Form */}
-          {isEditing && (
-            <form
-              onSubmit={handleSaveProfile}
-              style={{
-                marginTop: '1.5rem',
-                paddingTop: '1.5rem',
-                borderTop: '1px solid var(--border)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem',
-              }}
-            >
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Editar Informações Pessoais</h3>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.25rem' }}>
-                    Nome Completo *
-                  </label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    className="input"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.25rem' }}>
-                    Instituição de Ensino
-                  </label>
-                  <input
-                    type="text"
-                    name="institution"
-                    value={formData.institution}
-                    onChange={handleInputChange}
-                    placeholder="Ex: USP, Unicamp, IFSP"
-                    className="input"
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.25rem' }}>
-                    Curso
-                  </label>
-                  <input
-                    type="text"
-                    name="course"
-                    value={formData.course}
-                    onChange={handleInputChange}
-                    placeholder="Ex: Ciência da Computação"
-                    className="input"
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.25rem' }}>
-                    Meta de Estudo
-                  </label>
-                  <input
-                    type="text"
-                    name="studyGoal"
-                    value={formData.studyGoal}
-                    onChange={handleInputChange}
-                    placeholder="Ex: Passar na residência, Estágio em tech"
-                    className="input"
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.25rem' }}>
-                    Foto de Perfil
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => avatarInputRef.current?.click()}
-                    disabled={isUploadingAvatar}
-                    className="btn btn-secondary"
-                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+              </div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginTop: '0.15rem' }}>
+                @{profile.username}
+              </p>
+              {followersCount !== null && followingCount !== null && (
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                  <strong style={{ color: 'var(--text-main)' }}>{followersCount}</strong> seguidores •{' '}
+                  <strong style={{ color: 'var(--text-main)' }}>{followingCount}</strong> seguindo
+                </p>
+              )}
+              {!isRestrictedPrivateProfile && profile.level != null && profile.nextLevelXp != null && (
+                <div style={{ marginTop: '0.6rem', maxWidth: '320px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.75rem',
+                      color: 'var(--text-muted)',
+                      marginBottom: '0.25rem',
+                    }}
                   >
-                    <Upload size={15} />
-                    <span>{isUploadingAvatar ? 'Enviando foto...' : 'Anexar Imagem (JPEG, PNG, WebP)'}</span>
-                  </button>
+                    <span>XP: {profile.currentLevelXp ?? 0} / {profile.nextLevelXp}</span>
+                    <span>{profile.progressPercent ?? 0}%</span>
+                  </div>
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '8px',
+                      backgroundColor: 'var(--bg-secondary)',
+                      borderRadius: '9999px',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.min(Math.max(profile.progressPercent ?? 0, 0), 100)}%`,
+                        height: '100%',
+                        backgroundColor: 'var(--primary)',
+                        borderRadius: '9999px',
+                        transition: 'width 0.3s ease',
+                      }}
+                    />
+                  </div>
                 </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.25rem' }}>
-                    Data de Nascimento
-                  </label>
-                  <input
-                    type="date"
-                    name="birthDate"
-                    value={formData.birthDate}
-                    onChange={handleInputChange}
-                    className="input"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '0.25rem' }}>
-                  Biografia
-                </label>
-                <textarea
-                  name="bio"
-                  value={formData.bio}
-                  onChange={handleInputChange}
-                  rows={3}
-                  placeholder="Conte um pouco sobre sua rotina e objetivos acadêmicos..."
-                  className="input"
-                  style={{ width: '100%', resize: 'vertical' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  disabled={isSaving}
-                  className="btn btn-secondary"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="btn btn-primary"
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-                >
-                  <Save size={16} />
-                  {isSaving ? 'Salvando...' : 'Salvar Alterações'}
-                </button>
-              </div>
-            </form>
-          )}
+              )}
+              {profile.bio && (
+                <p style={{ marginTop: '0.5rem', fontSize: '0.95rem', color: 'var(--text-main)', maxWidth: '600px' }}>
+                  {profile.bio}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Pending Follow Requests (Own Profile) */}
@@ -1074,61 +843,25 @@ export const ProfilePage: React.FC = () => {
         )}
       </div>
 
-      {isAvatarModalOpen && profile.avatarUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Foto de perfil de ${profile.name}`}
-          onClick={() => setIsAvatarModalOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 1000,
-            backgroundColor: 'rgba(0, 0, 0, 0.85)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.5rem',
-            cursor: 'pointer',
+      {isOwnProfile && (
+        <EditProfileModal
+          isOpen={isEditModalOpen}
+          user={profile}
+          onClose={() => setIsEditModalOpen(false)}
+          onSaved={(updated) => {
+            setProfile(updated);
+            updateUser(updated);
+            setSuccessMessage('Perfil atualizado com sucesso!');
           }}
-        >
-          <button
-            type="button"
-            onClick={() => setIsAvatarModalOpen(false)}
-            aria-label="Fechar visualização"
-            style={{
-              position: 'absolute',
-              top: '1.25rem',
-              right: '1.25rem',
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(255, 255, 255, 0.15)',
-              color: '#ffffff',
-              border: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <X size={20} />
-          </button>
-          <img
-            src={profile.avatarUrl}
-            alt={profile.name}
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              maxWidth: '90vw',
-              maxHeight: '85vh',
-              borderRadius: '12px',
-              objectFit: 'contain',
-              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.5)',
-              cursor: 'default',
-            }}
-          />
-        </div>
+        />
       )}
+
+      <ImageLightboxModal
+        isOpen={Boolean(lightboxImage)}
+        imageUrl={lightboxImage?.url}
+        alt={lightboxImage?.alt ?? ''}
+        onClose={() => setLightboxImage(null)}
+      />
     </AppShell>
   );
 };

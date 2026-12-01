@@ -10,6 +10,7 @@ public record UpdateUserProfileCommand(
         String institution,
         String course,
         String studyGoal,
-        LocalDate birthDate
+        LocalDate birthDate,
+        Boolean removeBanner
 ) {
 }

@@ -29,6 +29,10 @@ public class UpdateUserProfileUseCase {
                 command.birthDate()
         );
 
+        if (Boolean.TRUE.equals(command.removeBanner())) {
+            user.setBannerUrl(null);
+        }
+
         userRepository.save(user);
 
         return getUserProfileUseCase.execute(command.userId());

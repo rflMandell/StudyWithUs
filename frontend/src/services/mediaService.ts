@@ -1,6 +1,6 @@
 import { api } from './api';
 
-export type MediaPurpose = 'AVATAR' | 'CHECKIN' | 'COMMUNITY_COVER' | 'COMMUNITY_BANNER';
+export type MediaPurpose = 'AVATAR' | 'USER_BANNER' | 'CHECKIN' | 'COMMUNITY_COVER' | 'COMMUNITY_BANNER';
 
 export interface UploadUrlResponse {
   mediaId: string;
