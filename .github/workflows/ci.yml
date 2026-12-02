@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Build & Test (Java 21)
+    name: Backend — Build & Test (Java 21)
     runs-on: ubuntu-latest
 
     services:
@@ -61,3 +61,61 @@ jobs:
           REDIS_HOST: localhost
           REDIS_PORT: 6379
         run: ./mvnw clean verify -B
+
+  frontend-test:
+    name: Frontend — Typecheck, Test & Build (Node 20)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit & component tests (Vitest)
+        run: npm test
+
+      - name: Typecheck & build production bundle
+        run: npm run build
+
+  docker-e2e-smoke:
+    name: Docker Compose & E2E Smoke Test
+    runs-on: ubuntu-latest
+    needs: [build-and-test, frontend-test]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate shell scripts & Docker Compose config
+        run: |
+          for f in scripts/*.sh; do bash -n "$f"; done
+          docker compose config -q
+
+      - name: Build and start full stack
+        run: docker compose up -d --build --wait
+
+      - name: Run backend E2E smoke test
+        run: bash scripts/smoke-test.sh http://localhost:8080
+
+      - name: Verify frontend Nginx is serving
+        run: curl -fsS http://localhost:3000/ > /dev/null
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v
