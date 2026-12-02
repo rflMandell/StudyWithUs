@@ -7,6 +7,7 @@ import com.studywithus.community.domain.CommunityRepository;
 import com.studywithus.community.domain.CommunityRole;
 import com.studywithus.community.domain.CommunityVisibility;
 import com.studywithus.community.domain.MemberStatus;
+import com.studywithus.media.application.MarkMediaOrphanedUseCase;
 import com.studywithus.media.application.MediaAssetResult;
 import com.studywithus.media.application.ValidateMediaOwnershipUseCase;
 import com.studywithus.media.domain.MediaPurpose;
@@ -45,6 +46,9 @@ class UpdateCommunityBannerUseCaseTest {
 
     @Mock
     private ValidateMediaOwnershipUseCase validateMediaOwnershipUseCase;
+
+    @Mock
+    private MarkMediaOrphanedUseCase markMediaOrphanedUseCase;
 
     @InjectMocks
     private UpdateCommunityBannerUseCase updateCommunityBannerUseCase;

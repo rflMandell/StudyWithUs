@@ -71,7 +71,13 @@ public class ConfirmUploadUseCase implements UseCase<ConfirmUploadCommand, Media
             throw new DomainException(HttpStatus.UNPROCESSABLE_ENTITY, "MEDIA_EXTENSION_MISMATCH", "File content does not match declared file extension");
         }
 
-        ImageProcessorPort.ProcessedImage processed = imageProcessorPort.process(rawBytes, detectedMimeType);
+        ImageProcessorPort.ProcessedImage processed;
+        try {
+            processed = imageProcessorPort.process(rawBytes, detectedMimeType);
+        } catch (DomainException ex) {
+            rejectAndCleanup(asset, ex.getMessage());
+            throw ex;
+        }
 
         String originalStorageKey = asset.getStorageKey();
         String webpStorageKey = toWebpKey(originalStorageKey);

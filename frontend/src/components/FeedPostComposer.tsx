@@ -219,7 +219,7 @@ export const FeedPostComposer: React.FC<FeedPostComposerProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
         onChange={handleFileSelect}
         style={{ display: 'none' }}
         aria-label="Anexar imagem ao post do feed"

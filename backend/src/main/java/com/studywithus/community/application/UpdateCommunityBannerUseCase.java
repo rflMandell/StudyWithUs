@@ -3,6 +3,7 @@ package com.studywithus.community.application;
 import com.studywithus.community.domain.Community;
 import com.studywithus.community.domain.CommunityMemberRepository;
 import com.studywithus.community.domain.CommunityRepository;
+import com.studywithus.media.application.MarkMediaOrphanedUseCase;
 import com.studywithus.media.application.ValidateMediaOwnershipUseCase;
 import com.studywithus.media.domain.MediaPurpose;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class UpdateCommunityBannerUseCase {
     private final CommunityRepository communityRepository;
     private final CommunityMemberRepository communityMemberRepository;
     private final ValidateMediaOwnershipUseCase validateMediaOwnershipUseCase;
+    private final MarkMediaOrphanedUseCase markMediaOrphanedUseCase;
 
     @Transactional
     public CommunityResult execute(UUID communityId, UUID userId, UUID mediaId) {
@@ -30,10 +32,12 @@ public class UpdateCommunityBannerUseCase {
                 mediaId,
                 MediaPurpose.COMMUNITY_BANNER,
                 "Only community owners can update community banner",
+                Community::getBannerUrl,
                 Community::setBannerUrl,
                 communityRepository,
                 communityMemberRepository,
-                validateMediaOwnershipUseCase
+                validateMediaOwnershipUseCase,
+                markMediaOrphanedUseCase
         );
     }
 }

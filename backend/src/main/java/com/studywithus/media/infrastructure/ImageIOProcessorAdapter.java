@@ -28,7 +28,12 @@ public class ImageIOProcessorAdapter implements ImageProcessorPort {
     @Override
     public ProcessedImage process(byte[] rawBytes, String mimeType) {
         try {
-            BufferedImage source = ImageIO.read(new ByteArrayInputStream(rawBytes));
+            BufferedImage source;
+            try {
+                source = ImageIO.read(new ByteArrayInputStream(rawBytes));
+            } catch (IOException ex) {
+                throw new DomainException(HttpStatus.UNPROCESSABLE_ENTITY, "CORRUPT_IMAGE", "Unable to decode image content");
+            }
             if (source == null) {
                 if (WEBP_MIME_TYPE.equals(mimeType)) {
                     int[] dims = parseWebpDimensions(rawBytes);

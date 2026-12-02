@@ -3,6 +3,7 @@ package com.studywithus.identity.application;
 import com.studywithus.identity.domain.User;
 import com.studywithus.identity.domain.UserRepository;
 import com.studywithus.identity.domain.UserStatus;
+import com.studywithus.media.application.MarkMediaOrphanedUseCase;
 import com.studywithus.media.application.MediaAssetResult;
 import com.studywithus.media.application.ValidateMediaOwnershipUseCase;
 import com.studywithus.media.domain.MediaPurpose;
@@ -41,6 +42,9 @@ class UpdateUserBannerUseCaseTest {
 
     @Mock
     private GetUserProfileUseCase getUserProfileUseCase;
+
+    @Mock
+    private MarkMediaOrphanedUseCase markMediaOrphanedUseCase;
 
     @InjectMocks
     private UpdateUserBannerUseCase updateUserBannerUseCase;

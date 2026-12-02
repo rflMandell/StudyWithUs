@@ -258,7 +258,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             <input
               ref={bannerInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               onChange={handleBannerFileChange}
               style={{ display: 'none' }}
               aria-label="Selecionar banner do perfil"
@@ -329,7 +329,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               <input
                 ref={avatarInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                 onChange={handleAvatarFileChange}
                 style={{ display: 'none' }}
                 aria-label="Selecionar foto de perfil"

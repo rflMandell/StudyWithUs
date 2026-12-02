@@ -83,6 +83,9 @@ public class MediaAssetJpaEntity {
     @Column(name = "processed_at")
     private Instant processedAt;
 
+    @Column(name = "orphaned_at")
+    private Instant orphanedAt;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -106,6 +109,7 @@ public class MediaAssetJpaEntity {
                 .createdAt(createdAt)
                 .confirmedAt(confirmedAt)
                 .processedAt(processedAt)
+                .orphanedAt(orphanedAt)
                 .deletedAt(deletedAt)
                 .build();
     }
@@ -130,6 +134,7 @@ public class MediaAssetJpaEntity {
                 .createdAt(asset.getCreatedAt())
                 .confirmedAt(asset.getConfirmedAt())
                 .processedAt(asset.getProcessedAt())
+                .orphanedAt(asset.getOrphanedAt())
                 .deletedAt(asset.getDeletedAt())
                 .build();
     }

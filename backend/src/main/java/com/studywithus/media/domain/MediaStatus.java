@@ -4,6 +4,7 @@ public enum MediaStatus {
     PENDING,
     CONFIRMED,
     PROCESSED,
+    ORPHANED,
     REJECTED,
     DELETED
 }

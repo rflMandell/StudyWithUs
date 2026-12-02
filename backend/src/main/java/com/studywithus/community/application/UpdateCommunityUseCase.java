@@ -4,6 +4,7 @@ import com.studywithus.community.domain.Community;
 import com.studywithus.community.domain.CommunityMember;
 import com.studywithus.community.domain.CommunityMemberRepository;
 import com.studywithus.community.domain.CommunityRepository;
+import com.studywithus.media.application.MarkMediaOrphanedUseCase;
 import com.studywithus.shared.domain.DomainException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ public class UpdateCommunityUseCase {
 
     private final CommunityRepository communityRepository;
     private final CommunityMemberRepository communityMemberRepository;
+    private final MarkMediaOrphanedUseCase markMediaOrphanedUseCase;
 
     @Transactional
     public CommunityResult execute(UpdateCommunityCommand command) {
@@ -84,16 +86,26 @@ public class UpdateCommunityUseCase {
             community.setRankingType(normalized);
         }
 
-        if (Boolean.TRUE.equals(command.removeImage())) {
+        String previousImageUrl = null;
+        if (Boolean.TRUE.equals(command.removeImage()) && community.getImageUrl() != null) {
+            previousImageUrl = community.getImageUrl();
             community.setImageUrl(null);
         }
 
-        if (Boolean.TRUE.equals(command.removeBanner())) {
+        String previousBannerUrl = null;
+        if (Boolean.TRUE.equals(command.removeBanner()) && community.getBannerUrl() != null) {
+            previousBannerUrl = community.getBannerUrl();
             community.setBannerUrl(null);
         }
 
         community.setUpdatedAt(Instant.now());
         Community saved = communityRepository.save(community);
+        if (previousImageUrl != null) {
+            markMediaOrphanedUseCase.markOrphanedByUrl(previousImageUrl);
+        }
+        if (previousBannerUrl != null) {
+            markMediaOrphanedUseCase.markOrphanedByUrl(previousBannerUrl);
+        }
         long membersCount = communityMemberRepository.countActiveMembers(command.communityId());
         return CommunityResult.from(saved, membersCount, member.getRole());
     }

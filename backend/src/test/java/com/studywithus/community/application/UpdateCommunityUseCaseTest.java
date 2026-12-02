@@ -7,6 +7,7 @@ import com.studywithus.community.domain.CommunityRepository;
 import com.studywithus.community.domain.CommunityRole;
 import com.studywithus.community.domain.CommunityVisibility;
 import com.studywithus.community.domain.MemberStatus;
+import com.studywithus.media.application.MarkMediaOrphanedUseCase;
 import com.studywithus.shared.domain.DomainException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,9 @@ class UpdateCommunityUseCaseTest {
 
     @Mock
     private CommunityMemberRepository communityMemberRepository;
+
+    @Mock
+    private MarkMediaOrphanedUseCase markMediaOrphanedUseCase;
 
     @InjectMocks
     private UpdateCommunityUseCase updateCommunityUseCase;

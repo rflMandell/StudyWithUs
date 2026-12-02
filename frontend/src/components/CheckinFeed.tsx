@@ -215,7 +215,7 @@ export const CheckinFeed: React.FC<CheckinFeedProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               onChange={handleFileSelect}
               style={{ display: 'none' }}
               aria-label="Anexar foto do check-in"

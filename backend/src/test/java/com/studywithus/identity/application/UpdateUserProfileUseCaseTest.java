@@ -3,6 +3,7 @@ package com.studywithus.identity.application;
 import com.studywithus.identity.domain.User;
 import com.studywithus.identity.domain.UserRepository;
 import com.studywithus.identity.domain.UserStatus;
+import com.studywithus.media.application.MarkMediaOrphanedUseCase;
 import com.studywithus.shared.domain.DomainException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,11 +31,14 @@ class UpdateUserProfileUseCaseTest {
     @Mock
     private GetUserProfileUseCase getUserProfileUseCase;
 
+    @Mock
+    private MarkMediaOrphanedUseCase markMediaOrphanedUseCase;
+
     private UpdateUserProfileUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new UpdateUserProfileUseCase(userRepository, getUserProfileUseCase);
+        useCase = new UpdateUserProfileUseCase(userRepository, getUserProfileUseCase, markMediaOrphanedUseCase);
     }
 
     @Test

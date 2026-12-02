@@ -33,6 +33,7 @@ public class MediaAsset {
     private Instant createdAt;
     private Instant confirmedAt;
     private Instant processedAt;
+    private Instant orphanedAt;
     private Instant deletedAt;
 
     public static MediaAsset createPending(
@@ -77,6 +78,11 @@ public class MediaAsset {
     public void reject(String reason) {
         this.status = MediaStatus.REJECTED;
         this.rejectionReason = reason;
+    }
+
+    public void markOrphaned() {
+        this.status = MediaStatus.ORPHANED;
+        this.orphanedAt = Instant.now();
     }
 
     public void markDeleted() {

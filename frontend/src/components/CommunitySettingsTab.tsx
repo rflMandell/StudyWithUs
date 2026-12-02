@@ -296,7 +296,7 @@ export const CommunitySettingsTab: React.FC<CommunitySettingsTabProps> = ({ comm
             <input
               ref={bannerInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               onChange={handleBannerSelect}
               style={{ display: 'none' }}
               aria-label="Selecionar banner da comunidade"
@@ -378,7 +378,7 @@ export const CommunitySettingsTab: React.FC<CommunitySettingsTabProps> = ({ comm
               <input
                 ref={photoInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                 onChange={handlePhotoSelect}
                 style={{ display: 'none' }}
                 aria-label="Selecionar foto da comunidade"

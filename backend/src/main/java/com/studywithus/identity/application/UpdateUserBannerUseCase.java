@@ -2,6 +2,7 @@ package com.studywithus.identity.application;
 
 import com.studywithus.identity.domain.User;
 import com.studywithus.identity.domain.UserRepository;
+import com.studywithus.media.application.MarkMediaOrphanedUseCase;
 import com.studywithus.media.application.MediaAssetResult;
 import com.studywithus.media.application.ValidateMediaOwnershipUseCase;
 import com.studywithus.media.domain.MediaPurpose;
@@ -21,6 +22,7 @@ public class UpdateUserBannerUseCase {
     private final UserRepository userRepository;
     private final ValidateMediaOwnershipUseCase validateMediaOwnershipUseCase;
     private final GetUserProfileUseCase getUserProfileUseCase;
+    private final MarkMediaOrphanedUseCase markMediaOrphanedUseCase;
 
     @Transactional
     public UserProfileResult execute(UUID userId, UUID mediaId) {
@@ -32,9 +34,13 @@ public class UpdateUserBannerUseCase {
                 mediaId, userId, MediaPurpose.USER_BANNER
         );
 
+        String previousBannerUrl = user.getBannerUrl();
         user.setBannerUrl(media.url());
         user.setUpdatedAt(Instant.now());
         userRepository.save(user);
+        if (previousBannerUrl != null && !previousBannerUrl.equals(media.url())) {
+            markMediaOrphanedUseCase.markOrphanedByUrl(previousBannerUrl, userId);
+        }
         return getUserProfileUseCase.execute(userId);
     }
 }
