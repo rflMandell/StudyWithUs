@@ -19,6 +19,10 @@ public class NotificationPreferences {
     @Builder.Default
     private boolean commentsEnabled = true;
     @Builder.Default
+    private boolean likesEnabled = true;
+    @Builder.Default
+    private boolean followsEnabled = true;
+    @Builder.Default
     private boolean rankingEnabled = true;
     @Builder.Default
     private boolean challengeEnabled = true;
@@ -34,6 +38,8 @@ public class NotificationPreferences {
         return NotificationPreferences.builder()
                 .userId(userId)
                 .commentsEnabled(true)
+                .likesEnabled(true)
+                .followsEnabled(true)
                 .rankingEnabled(true)
                 .challengeEnabled(true)
                 .invitationEnabled(true)
@@ -48,11 +54,13 @@ public class NotificationPreferences {
             return true;
         }
         return switch (type) {
-            case NEW_COMMENT -> commentsEnabled;
-            case RANKING_UPDATED -> rankingEnabled;
+            case NEW_COMMENT, COMMENT_REPLY -> commentsEnabled;
+            case CHECKIN_LIKED, COMMENT_LIKED -> likesEnabled;
+            case NEW_FOLLOWER, FOLLOW_REQUEST, FOLLOW_REQUEST_ACCEPTED -> followsEnabled;
+            case RANKING_UPDATED, LEAGUE_PROMOTED, LEAGUE_RELEGATED, LEAGUE_STAYED -> rankingEnabled;
             case CHALLENGE_COMPLETED -> challengeEnabled;
             case JOIN_REQUEST_APPROVED -> invitationEnabled;
-            case STREAK_UPDATED -> streakEnabled;
+            case STREAK_UPDATED, STREAK_RISK -> streakEnabled;
             default -> true;
         };
     }

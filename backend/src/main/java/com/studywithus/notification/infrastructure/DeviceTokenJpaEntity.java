@@ -35,6 +35,9 @@ public class DeviceTokenJpaEntity {
     @Column(nullable = false, length = 20)
     private String platform;
 
+    @Column(name = "app_version", length = 50)
+    private String appVersion;
+
     @Column(nullable = false)
     private boolean active;
 
@@ -50,6 +53,7 @@ public class DeviceTokenJpaEntity {
                 .userId(domain.getUserId())
                 .token(domain.getToken())
                 .platform(domain.getPlatform())
+                .appVersion(domain.getAppVersion())
                 .active(domain.isActive())
                 .createdAt(domain.getCreatedAt() != null ? domain.getCreatedAt() : Instant.now())
                 .lastSeenAt(domain.getLastSeenAt() != null ? domain.getLastSeenAt() : Instant.now())
@@ -62,6 +66,7 @@ public class DeviceTokenJpaEntity {
                 .userId(this.userId)
                 .token(this.token)
                 .platform(this.platform)
+                .appVersion(this.appVersion)
                 .active(this.active)
                 .createdAt(this.createdAt)
                 .lastSeenAt(this.lastSeenAt)

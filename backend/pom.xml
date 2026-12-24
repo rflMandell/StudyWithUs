@@ -25,6 +25,7 @@
         <archunit.version>1.3.0</archunit.version>
         <jjwt.version>0.12.6</jjwt.version>
         <aws-sdk.version>2.25.60</aws-sdk.version>
+        <firebase-admin.version>9.4.3</firebase-admin.version>
     </properties>
 
     <dependencies>
@@ -93,6 +94,13 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
             <version>${aws-sdk.version}</version>
+        </dependency>
+
+        <!-- Push Notifications (FCM / APNs) -->
+        <dependency>
+            <groupId>com.google.firebase</groupId>
+            <artifactId>firebase-admin</artifactId>
+            <version>${firebase-admin.version}</version>
         </dependency>
 
         <!-- Observability & Actuator -->

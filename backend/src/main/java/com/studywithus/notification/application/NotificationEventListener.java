@@ -7,19 +7,29 @@ import com.studywithus.community.domain.CommunityJoinRequestReviewedEvent;
 import com.studywithus.community.domain.CommunityJoinRequestStatus;
 import com.studywithus.gamification.domain.BadgeGrantedEvent;
 import com.studywithus.gamification.domain.ChallengeCompletedEvent;
+import com.studywithus.gamification.domain.StreakAtRiskEvent;
 import com.studywithus.gamification.domain.UserLevelUpEvent;
 import com.studywithus.identity.domain.User;
 import com.studywithus.identity.domain.UserRepository;
+import com.studywithus.league.domain.LeagueDivisionChangedEvent;
+import com.studywithus.league.domain.LeagueOutcome;
+import com.studywithus.notification.domain.NotificationRepository;
 import com.studywithus.notification.domain.NotificationType;
 import com.studywithus.social.domain.Comment;
 import com.studywithus.social.domain.CommentCreatedEvent;
 import com.studywithus.social.domain.CommentLikedEvent;
 import com.studywithus.social.domain.CommentRepository;
+import com.studywithus.social.domain.FollowRequestAcceptedEvent;
+import com.studywithus.social.domain.FollowRequestCreatedEvent;
+import com.studywithus.social.domain.UserFollowedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +42,7 @@ public class NotificationEventListener {
     private final CheckinRepository checkinRepository;
     private final CommentRepository commentRepository;
     private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
 
     @EventListener
     public void onCommentCreated(CommentCreatedEvent event) {
@@ -183,6 +194,115 @@ public class NotificationEventListener {
                 NotificationType.LEVEL_UP,
                 "Subiu para o Nível " + event.newLevel() + "!",
                 "Parabéns! Você alcançou o nível " + event.newLevel() + " e desbloqueou o título '" + event.unlockedTitle() + "'!",
+                "USER",
+                event.userId()
+        ));
+    }
+
+    @EventListener
+    public void onUserFollowed(UserFollowedEvent event) {
+        log.debug("NotificationEventListener received UserFollowedEvent: followerId={}, targetUserId={}",
+                event.followerId(), event.targetUserId());
+
+        if (event.followerId().equals(event.targetUserId())) {
+            return;
+        }
+
+        String followerName = resolveUsername(event.followerId());
+        createInAppNotificationUseCase.execute(new CreateNotificationCommand(
+                event.targetUserId(),
+                NotificationType.NEW_FOLLOWER,
+                "Novo seguidor!",
+                followerName + " começou a seguir você.",
+                "USER",
+                event.followerId()
+        ));
+    }
+
+    @EventListener
+    public void onFollowRequestCreated(FollowRequestCreatedEvent event) {
+        log.debug("NotificationEventListener received FollowRequestCreatedEvent: requestId={}, requesterId={}, targetUserId={}",
+                event.requestId(), event.requesterId(), event.targetUserId());
+
+        if (event.requesterId().equals(event.targetUserId())) {
+            return;
+        }
+
+        String requesterName = resolveUsername(event.requesterId());
+        createInAppNotificationUseCase.execute(new CreateNotificationCommand(
+                event.targetUserId(),
+                NotificationType.FOLLOW_REQUEST,
+                "Nova solicitação para seguir",
+                requesterName + " solicitou seguir você.",
+                "FOLLOW_REQUEST",
+                event.requestId()
+        ));
+    }
+
+    @EventListener
+    public void onFollowRequestAccepted(FollowRequestAcceptedEvent event) {
+        log.debug("NotificationEventListener received FollowRequestAcceptedEvent: requestId={}, requesterId={}, targetUserId={}",
+                event.requestId(), event.requesterId(), event.targetUserId());
+
+        if (event.requesterId().equals(event.targetUserId())) {
+            return;
+        }
+
+        String targetName = resolveUsername(event.targetUserId());
+        createInAppNotificationUseCase.execute(new CreateNotificationCommand(
+                event.requesterId(),
+                NotificationType.FOLLOW_REQUEST_ACCEPTED,
+                "Solicitação aceita!",
+                targetName + " aceitou sua solicitação para seguir.",
+                "USER",
+                event.targetUserId()
+        ));
+    }
+
+    @EventListener
+    public void onLeagueDivisionChanged(LeagueDivisionChangedEvent event) {
+        log.debug("NotificationEventListener received LeagueDivisionChangedEvent: userId={}, seasonId={}, outcome={}, nextDivision={}",
+                event.userId(), event.seasonId(), event.outcome(), event.nextDivision());
+
+        if (event.outcome() == LeagueOutcome.PROMOTED) {
+            createInAppNotificationUseCase.execute(new CreateNotificationCommand(
+                    event.userId(),
+                    NotificationType.LEAGUE_PROMOTED,
+                    "Você subiu de divisão!",
+                    "Parabéns! Você terminou em #" + event.finalRank() + " e foi promovido para a divisão " + event.nextDivision().name() + ".",
+                    "LEAGUE_SEASON",
+                    event.seasonId()
+            ));
+        } else if (event.outcome() == LeagueOutcome.RELEGATED) {
+            createInAppNotificationUseCase.execute(new CreateNotificationCommand(
+                    event.userId(),
+                    NotificationType.LEAGUE_RELEGATED,
+                    "Atualização da sua liga",
+                    "Você terminou em #" + event.finalRank() + " e foi rebaixado para a divisão " + event.nextDivision().name() + ".",
+                    "LEAGUE_SEASON",
+                    event.seasonId()
+            ));
+        }
+    }
+
+    @EventListener
+    public void onStreakAtRisk(StreakAtRiskEvent event) {
+        log.debug("NotificationEventListener received StreakAtRiskEvent: userId={}, currentStreak={}",
+                event.userId(), event.currentStreak());
+
+        Instant startOfTodayUtc = LocalDate.now(ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant();
+        if (notificationRepository != null
+                && notificationRepository.existsByUserIdAndTypeAndCreatedAtAfter(
+                        event.userId(), NotificationType.STREAK_RISK, startOfTodayUtc)) {
+            log.debug("Skipping duplicate STREAK_RISK notification for user {} today", event.userId());
+            return;
+        }
+
+        createInAppNotificationUseCase.execute(new CreateNotificationCommand(
+                event.userId(),
+                NotificationType.STREAK_RISK,
+                "Sua ofensiva está em risco!",
+                "Faça um check-in hoje para não perder sua sequência de " + event.currentStreak() + " dias!",
                 "USER",
                 event.userId()
         ));

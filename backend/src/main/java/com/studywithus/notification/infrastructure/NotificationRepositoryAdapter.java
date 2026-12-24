@@ -2,6 +2,7 @@ package com.studywithus.notification.infrastructure;
 
 import com.studywithus.notification.domain.InAppNotification;
 import com.studywithus.notification.domain.NotificationRepository;
+import com.studywithus.notification.domain.NotificationType;
 import com.studywithus.shared.domain.PagedResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -59,5 +60,10 @@ public class NotificationRepositoryAdapter implements NotificationRepository {
     @Override
     public void markAllAsReadByUserId(UUID userId, Instant readAt) {
         repository.markAllAsRead(userId, readAt != null ? readAt : Instant.now());
+    }
+
+    @Override
+    public boolean existsByUserIdAndTypeAndCreatedAtAfter(UUID userId, NotificationType type, Instant since) {
+        return repository.existsByUserIdAndTypeAndCreatedAtAfter(userId, type, since);
     }
 }

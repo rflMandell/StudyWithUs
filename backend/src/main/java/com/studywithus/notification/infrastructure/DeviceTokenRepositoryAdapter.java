@@ -4,6 +4,7 @@ import com.studywithus.notification.domain.DeviceToken;
 import com.studywithus.notification.domain.DeviceTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -43,5 +44,19 @@ public class DeviceTokenRepositoryAdapter implements DeviceTokenRepository {
                 .stream()
                 .map(DeviceTokenJpaEntity::toDomain)
                 .toList();
+    }
+
+    @Override
+    public List<DeviceToken> findAllByToken(String token) {
+        return repository.findAllByToken(token)
+                .stream()
+                .map(DeviceTokenJpaEntity::toDomain)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void deleteByUserIdAndToken(UUID userId, String token) {
+        repository.deleteByUserIdAndToken(userId, token);
     }
 }

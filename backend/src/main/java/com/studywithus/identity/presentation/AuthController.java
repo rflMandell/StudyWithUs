@@ -4,8 +4,10 @@ import com.studywithus.identity.application.AuthResult;
 import com.studywithus.identity.application.LoginUseCase;
 import com.studywithus.identity.application.LogoutCommand;
 import com.studywithus.identity.application.LogoutUseCase;
+import com.studywithus.identity.application.OAuthLoginUseCase;
 import com.studywithus.identity.application.RefreshTokenUseCase;
 import com.studywithus.identity.application.RegisterUserUseCase;
+import com.studywithus.identity.domain.OAuthProvider;
 import com.studywithus.identity.infrastructure.SecurityUserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ public class AuthController {
 
     private final RegisterUserUseCase registerUserUseCase;
     private final LoginUseCase loginUseCase;
+    private final OAuthLoginUseCase oauthLoginUseCase;
     private final RefreshTokenUseCase refreshTokenUseCase;
     private final LogoutUseCase logoutUseCase;
 
@@ -39,6 +42,18 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResult result = loginUseCase.execute(request.toCommand());
+        return ResponseEntity.ok(AuthResponse.from(result));
+    }
+
+    @PostMapping("/oauth/google")
+    public ResponseEntity<AuthResponse> loginWithGoogle(@Valid @RequestBody OAuthLoginRequest request) {
+        AuthResult result = oauthLoginUseCase.execute(request.toCommand(OAuthProvider.GOOGLE));
+        return ResponseEntity.ok(AuthResponse.from(result));
+    }
+
+    @PostMapping("/oauth/apple")
+    public ResponseEntity<AuthResponse> loginWithApple(@Valid @RequestBody OAuthLoginRequest request) {
+        AuthResult result = oauthLoginUseCase.execute(request.toCommand(OAuthProvider.APPLE));
         return ResponseEntity.ok(AuthResponse.from(result));
     }
 

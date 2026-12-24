@@ -24,6 +24,12 @@ public class UpdateNotificationPreferencesUseCase implements UseCase<UpdateNotif
         if (command.commentsEnabled() != null) {
             prefs.setCommentsEnabled(command.commentsEnabled());
         }
+        if (command.likesEnabled() != null) {
+            prefs.setLikesEnabled(command.likesEnabled());
+        }
+        if (command.followsEnabled() != null) {
+            prefs.setFollowsEnabled(command.followsEnabled());
+        }
         if (command.rankingEnabled() != null) {
             prefs.setRankingEnabled(command.rankingEnabled());
         }

@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface SpringDataDeviceTokenRepository extends JpaRepository<DeviceTokenJpaEntity, UUID> {
     Optional<DeviceTokenJpaEntity> findByUserIdAndToken(UUID userId, String token);
     List<DeviceTokenJpaEntity> findByUserIdAndActiveTrue(UUID userId);
+    List<DeviceTokenJpaEntity> findAllByToken(String token);
+    void deleteByUserIdAndToken(UUID userId, String token);
 }

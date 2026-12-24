@@ -4,6 +4,7 @@ import com.studywithus.gamification.application.AwardBadgeCommand;
 import com.studywithus.gamification.application.AwardBadgeUseCase;
 import com.studywithus.gamification.domain.BadgeConstants;
 import com.studywithus.league.domain.LeagueDivision;
+import com.studywithus.league.domain.LeagueDivisionChangedEvent;
 import com.studywithus.league.domain.LeagueLeaderboardCachePort;
 import com.studywithus.league.domain.LeagueOutcome;
 import com.studywithus.league.domain.LeagueParticipant;
@@ -12,8 +13,9 @@ import com.studywithus.league.domain.LeagueRepository;
 import com.studywithus.league.domain.LeagueSeason;
 import com.studywithus.league.domain.LeagueSeasonHistory;
 import com.studywithus.league.domain.UserLeagueState;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +27,6 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class CloseLeagueSeasonUseCase {
 
     public record SeasonCloseSummary(
@@ -42,6 +43,31 @@ public class CloseLeagueSeasonUseCase {
     private final LeaguePoolAssignmentService assignmentService;
     private final LeagueLeaderboardCachePort leaderboardCachePort;
     private final AwardBadgeUseCase awardBadgeUseCase;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public CloseLeagueSeasonUseCase(
+            LeagueRepository leagueRepository,
+            LeaguePoolAssignmentService assignmentService,
+            LeagueLeaderboardCachePort leaderboardCachePort,
+            AwardBadgeUseCase awardBadgeUseCase
+    ) {
+        this(leagueRepository, assignmentService, leaderboardCachePort, awardBadgeUseCase, null);
+    }
+
+    @Autowired
+    public CloseLeagueSeasonUseCase(
+            LeagueRepository leagueRepository,
+            LeaguePoolAssignmentService assignmentService,
+            LeagueLeaderboardCachePort leaderboardCachePort,
+            AwardBadgeUseCase awardBadgeUseCase,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher
+    ) {
+        this.leagueRepository = leagueRepository;
+        this.assignmentService = assignmentService;
+        this.leaderboardCachePort = leaderboardCachePort;
+        this.awardBadgeUseCase = awardBadgeUseCase;
+        this.eventPublisher = eventPublisher;
+    }
 
     @Transactional
     public SeasonCloseSummary execute() {
@@ -101,6 +127,18 @@ public class CloseLeagueSeasonUseCase {
                 ));
 
                 awardLeagueBadges(participant.getUserId(), rank, nextDivision);
+                if (eventPublisher != null && (outcome == LeagueOutcome.PROMOTED || outcome == LeagueOutcome.RELEGATED)) {
+                    eventPublisher.publishEvent(new LeagueDivisionChangedEvent(
+                            participant.getUserId(),
+                            activeSeason.getId(),
+                            activeSeason.getWeekKey(),
+                            participant.getDivision(),
+                            nextDivision,
+                            outcome,
+                            rank,
+                            now
+                    ));
+                }
                 participantsToCarryOver.add(participant.getUserId());
                 totalProcessed++;
             }

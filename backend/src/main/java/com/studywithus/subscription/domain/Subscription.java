@@ -83,6 +83,24 @@ public class Subscription {
         this.updatedAt = Instant.now();
     }
 
+    public void markPastDue() {
+        this.status = SubscriptionStatus.PAST_DUE;
+        this.updatedAt = Instant.now();
+    }
+
+    public void updateProviderDetails(SubscriptionProvider provider, String externalId, SubscriptionPlan plan) {
+        if (provider != null) {
+            this.provider = provider;
+        }
+        if (externalId != null && !externalId.isBlank()) {
+            this.externalId = externalId.trim();
+        }
+        if (plan != null) {
+            this.plan = plan;
+        }
+        this.updatedAt = Instant.now();
+    }
+
     public boolean isActive() {
         if (this.status != SubscriptionStatus.ACTIVE) {
             return false;

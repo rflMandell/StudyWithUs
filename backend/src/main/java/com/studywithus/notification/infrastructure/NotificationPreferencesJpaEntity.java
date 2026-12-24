@@ -30,6 +30,12 @@ public class NotificationPreferencesJpaEntity {
     @Column(name = "comments_enabled", nullable = false)
     private boolean commentsEnabled;
 
+    @Column(name = "likes_enabled", nullable = false)
+    private boolean likesEnabled;
+
+    @Column(name = "follows_enabled", nullable = false)
+    private boolean followsEnabled;
+
     @Column(name = "ranking_enabled", nullable = false)
     private boolean rankingEnabled;
 
@@ -52,6 +58,8 @@ public class NotificationPreferencesJpaEntity {
         return NotificationPreferencesJpaEntity.builder()
                 .userId(domain.getUserId())
                 .commentsEnabled(domain.isCommentsEnabled())
+                .likesEnabled(domain.isLikesEnabled())
+                .followsEnabled(domain.isFollowsEnabled())
                 .rankingEnabled(domain.isRankingEnabled())
                 .challengeEnabled(domain.isChallengeEnabled())
                 .invitationEnabled(domain.isInvitationEnabled())
@@ -65,6 +73,8 @@ public class NotificationPreferencesJpaEntity {
         return NotificationPreferences.builder()
                 .userId(this.userId)
                 .commentsEnabled(this.commentsEnabled)
+                .likesEnabled(this.likesEnabled)
+                .followsEnabled(this.followsEnabled)
                 .rankingEnabled(this.rankingEnabled)
                 .challengeEnabled(this.challengeEnabled)
                 .invitationEnabled(this.invitationEnabled)

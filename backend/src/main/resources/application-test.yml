@@ -68,7 +68,26 @@ app:
     s3:
       access-key: test_minio
       secret-key: test_minio_pass
+  push:
+    fcm:
+      enabled: false
+  streak:
+    risk-alert-enabled: false
+  oauth:
+    google:
+      client-ids: test-google-client-id
+    apple:
+      client-ids: com.studywithus.app
+  deep-links:
+    ios:
+      team-id: TESTTEAM12
+      bundle-id: com.studywithus.app
+    android:
+      package-name: com.studywithus.app
+      sha256-cert-fingerprints: AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99
 
 subscription:
   webhook:
     secret: test-webhook-secret-2026
+  revenuecat:
+    webhook-secret: test-revenuecat-secret-2026

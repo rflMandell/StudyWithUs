@@ -10,8 +10,21 @@ public record UpdateNotificationPreferencesRequest(
         Boolean challengeEnabled,
         Boolean invitationEnabled,
         Boolean reminderEnabled,
-        Boolean streakEnabled
+        Boolean streakEnabled,
+        Boolean likesEnabled,
+        Boolean followsEnabled
 ) {
+    public UpdateNotificationPreferencesRequest(
+            Boolean commentsEnabled,
+            Boolean rankingEnabled,
+            Boolean challengeEnabled,
+            Boolean invitationEnabled,
+            Boolean reminderEnabled,
+            Boolean streakEnabled
+    ) {
+        this(commentsEnabled, rankingEnabled, challengeEnabled, invitationEnabled, reminderEnabled, streakEnabled, null, null);
+    }
+
     public UpdateNotificationPreferencesCommand toCommand(UUID userId) {
         return new UpdateNotificationPreferencesCommand(
                 userId,
@@ -20,7 +33,9 @@ public record UpdateNotificationPreferencesRequest(
                 challengeEnabled,
                 invitationEnabled,
                 reminderEnabled,
-                streakEnabled
+                streakEnabled,
+                likesEnabled,
+                followsEnabled
         );
     }
 }

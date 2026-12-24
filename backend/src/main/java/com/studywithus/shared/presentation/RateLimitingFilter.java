@@ -47,6 +47,9 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             maxRequests = 20; // 20 login attempts per minute per IP
         } else if ("POST".equalsIgnoreCase(method) && path.endsWith("/api/v1/auth/register")) {
             maxRequests = 15; // 15 registrations per minute per IP
+        } else if ("POST".equalsIgnoreCase(method)
+                && (path.endsWith("/api/v1/auth/oauth/google") || path.endsWith("/api/v1/auth/oauth/apple"))) {
+            maxRequests = 20; // 20 OAuth login attempts per minute per IP
         } else if (path.startsWith("/api/v1/admin")) {
             maxRequests = 60; // 60 admin requests per minute per IP
             bucket = "ADMIN";

@@ -2,6 +2,9 @@ package com.studywithus.notification.infrastructure;
 
 import com.studywithus.notification.domain.DeviceToken;
 import com.studywithus.notification.domain.DeviceTokenRepository;
+import com.studywithus.notification.domain.PushDeliveryResult;
+import com.studywithus.notification.domain.PushMessage;
+import com.studywithus.notification.domain.PushNotificationGateway;
 import com.studywithus.notification.domain.PushNotificationPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +21,7 @@ import java.util.UUID;
 public class PushNotificationSender implements PushNotificationPort {
 
     private final DeviceTokenRepository deviceTokenRepository;
+    private final PushNotificationGateway pushNotificationGateway;
 
     @Override
     @Async
@@ -29,12 +33,28 @@ public class PushNotificationSender implements PushNotificationPort {
                 return;
             }
 
+            PushMessage message = new PushMessage(title, body, data);
             for (DeviceToken token : activeTokens) {
-                log.info("Dispatched push notification to user {} on platform {} [tokenPrefix={}] title='{}'",
-                        userId, token.getPlatform(),
-                        token.getToken().substring(0, Math.min(8, token.getToken().length())),
-                        title);
-                // Simulated gateway call (FCM / APNs)
+                String tokenPrefix = token.getToken() != null
+                        ? token.getToken().substring(0, Math.min(8, token.getToken().length()))
+                        : "null";
+
+                PushDeliveryResult result = pushNotificationGateway.send(token, message);
+                if (result.isInvalidToken()) {
+                    log.info("Deactivating invalid device token for user {} on platform {} [tokenPrefix={}, code={}]",
+                            userId, token.getPlatform(), tokenPrefix, result.errorCode());
+                    token.deactivate();
+                    deviceTokenRepository.save(token);
+                } else if (result.status() == PushDeliveryResult.Status.DELIVERED) {
+                    log.info("Delivered push notification to user {} on platform {} [tokenPrefix={}, messageId={}] title='{}'",
+                            userId, token.getPlatform(), tokenPrefix, result.providerMessageId(), title);
+                } else if (result.status() == PushDeliveryResult.Status.SKIPPED_UNCONFIGURED) {
+                    log.debug("Skipped push notification to user {} on platform {} [tokenPrefix={}]: {}",
+                            userId, token.getPlatform(), tokenPrefix, result.errorMessage());
+                } else {
+                    log.warn("Failed push notification to user {} on platform {} [tokenPrefix={}, code={}]: {}",
+                            userId, token.getPlatform(), tokenPrefix, result.errorCode(), result.errorMessage());
+                }
             }
         } catch (Exception ex) {
             log.error("Failed to send push notification to user {}: {}", userId, ex.getMessage(), ex);

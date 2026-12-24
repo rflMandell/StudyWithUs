@@ -12,4 +12,5 @@ public interface NotificationRepository {
     PagedResult<InAppNotification> findByUserId(UUID userId, boolean unreadOnly, int page, int size);
     long countUnreadByUserId(UUID userId);
     void markAllAsReadByUserId(UUID userId, Instant readAt);
+    boolean existsByUserIdAndTypeAndCreatedAtAfter(UUID userId, NotificationType type, Instant since);
 }

@@ -8,4 +8,6 @@ public interface DeviceTokenRepository {
     DeviceToken save(DeviceToken deviceToken);
     Optional<DeviceToken> findByUserIdAndToken(UUID userId, String token);
     List<DeviceToken> findActiveTokensByUserId(UUID userId);
+    List<DeviceToken> findAllByToken(String token);
+    void deleteByUserIdAndToken(UUID userId, String token);
 }

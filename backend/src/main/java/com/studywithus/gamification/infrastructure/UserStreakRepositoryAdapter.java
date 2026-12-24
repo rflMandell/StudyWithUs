@@ -5,6 +5,8 @@ import com.studywithus.gamification.domain.UserStreakRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,5 +25,13 @@ public class UserStreakRepositoryAdapter implements UserStreakRepository {
     @Override
     public Optional<UserStreak> findByUserId(UUID userId) {
         return repository.findById(userId).map(UserStreakJpaEntity::toDomain);
+    }
+
+    @Override
+    public List<UserStreak> findAtRiskStreaks(LocalDate lastActivityDate) {
+        return repository.findAtRiskStreaks(lastActivityDate)
+                .stream()
+                .map(UserStreakJpaEntity::toDomain)
+                .toList();
     }
 }

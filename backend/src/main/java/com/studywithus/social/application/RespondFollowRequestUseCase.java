@@ -5,8 +5,10 @@ import com.studywithus.social.domain.FeedTimelinePort;
 import com.studywithus.social.domain.Follow;
 import com.studywithus.social.domain.FollowRepository;
 import com.studywithus.social.domain.FollowRequest;
+import com.studywithus.social.domain.FollowRequestAcceptedEvent;
 import com.studywithus.social.domain.FollowRequestRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,16 +22,27 @@ public class RespondFollowRequestUseCase {
     private final FollowRequestRepository followRequestRepository;
     private final FollowRepository followRepository;
     private final FeedTimelinePort feedTimelinePort;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public RespondFollowRequestUseCase(
+            FollowRequestRepository followRequestRepository,
+            FollowRepository followRepository,
+            FeedTimelinePort feedTimelinePort
+    ) {
+        this(followRequestRepository, followRepository, feedTimelinePort, null);
+    }
 
     @Autowired
     public RespondFollowRequestUseCase(
             FollowRequestRepository followRequestRepository,
             FollowRepository followRepository,
-            @Autowired(required = false) FeedTimelinePort feedTimelinePort
+            @Autowired(required = false) FeedTimelinePort feedTimelinePort,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher
     ) {
         this.followRequestRepository = followRequestRepository;
         this.followRepository = followRepository;
         this.feedTimelinePort = feedTimelinePort;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -46,17 +59,26 @@ public class RespondFollowRequestUseCase {
         }
 
         if (accept) {
+            Instant now = Instant.now();
             request.accept();
             followRequestRepository.save(request);
             if (!followRepository.existsByFollowerIdAndFollowingId(request.getRequesterId(), request.getTargetId())) {
                 followRepository.save(Follow.builder()
                         .followerId(request.getRequesterId())
                         .followingId(request.getTargetId())
-                        .createdAt(Instant.now())
+                        .createdAt(now)
                         .build());
             }
             if (feedTimelinePort != null) {
                 feedTimelinePort.invalidateUserTimeline(request.getRequesterId());
+            }
+            if (eventPublisher != null) {
+                eventPublisher.publishEvent(new FollowRequestAcceptedEvent(
+                        request.getId() != null ? request.getId() : requestId,
+                        request.getRequesterId(),
+                        request.getTargetId(),
+                        now
+                ));
             }
         } else {
             request.reject();

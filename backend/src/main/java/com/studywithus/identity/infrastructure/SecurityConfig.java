@@ -73,6 +73,7 @@ public class SecurityConfig {
                                 "/api/v1/webhooks/**",
                                 "/api/v1/media/storage/**",
                                 "/api/v1/media/public/**",
+                                "/.well-known/**",
                                 "/actuator/**",
                                 "/error"
                         ).permitAll()

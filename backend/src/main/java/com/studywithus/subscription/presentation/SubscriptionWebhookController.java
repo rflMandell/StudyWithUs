@@ -1,5 +1,7 @@
 package com.studywithus.subscription.presentation;
 
+import com.studywithus.subscription.application.ProcessRevenueCatWebhookCommand;
+import com.studywithus.subscription.application.ProcessRevenueCatWebhookUseCase;
 import com.studywithus.subscription.application.ProcessWebhookCommand;
 import com.studywithus.subscription.application.ProcessWebhookUseCase;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import java.util.Map;
 public class SubscriptionWebhookController {
 
     private final ProcessWebhookUseCase processWebhookUseCase;
+    private final ProcessRevenueCatWebhookUseCase processRevenueCatWebhookUseCase;
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> handleWebhook(
@@ -26,6 +29,16 @@ public class SubscriptionWebhookController {
     ) {
         var command = new ProcessWebhookCommand(signature, rawPayload);
         processWebhookUseCase.execute(command);
+        return ResponseEntity.ok(Map.of("received", true));
+    }
+
+    @PostMapping("/revenuecat")
+    public ResponseEntity<Map<String, Object>> handleRevenueCatWebhook(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @RequestBody String rawPayload
+    ) {
+        var command = new ProcessRevenueCatWebhookCommand(authorizationHeader, rawPayload);
+        processRevenueCatWebhookUseCase.execute(command);
         return ResponseEntity.ok(Map.of("received", true));
     }
 }
