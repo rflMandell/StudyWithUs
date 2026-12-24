@@ -1,6 +1,8 @@
-import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { createMemoryTokenStorage, type TokenStorage } from '@studywithus/shared/api';
+import type { AuthResponse } from '@studywithus/shared/types';
 
 import {
   api,
@@ -9,6 +11,7 @@ import {
   resolveApiBaseUrl,
   subscribeUnauthorized,
 } from '@/services/api';
+import { SECURE_STORAGE_KEYS, secureTokenStorage } from '@/services/secureStorage';
 
 describe('mobile api service', () => {
   const originalEnvUrl = process.env.EXPO_PUBLIC_API_URL;
@@ -28,6 +31,7 @@ describe('mobile api service', () => {
       value: originalPlatformOs,
       configurable: true,
     });
+    jest.restoreAllMocks();
   });
 
   it('resolves base URL from EXPO_PUBLIC_API_URL or platform default', () => {
@@ -94,5 +98,75 @@ describe('mobile api service', () => {
     unsubscribe();
     await expect(api.get('/profile')).rejects.toThrow();
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists rotated tokens in secureTokenStorage across a 401 refresh cycle', async () => {
+    const setItemMock = jest.mocked(SecureStore.setItemAsync);
+    setItemMock.mockClear();
+
+    configureMobileTokenStorage(secureTokenStorage);
+    expect(getActiveTokenStorage()).toBe(secureTokenStorage);
+
+    await secureTokenStorage.setTokens('initial-access', 'initial-refresh');
+    setItemMock.mockClear();
+
+    const rotatedResponse: AuthResponse = {
+      accessToken: 'rotated-access',
+      refreshToken: 'rotated-refresh',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+      userId: 'user-1',
+      username: 'estudante',
+      email: 'estudante@studywithus.com',
+      name: 'Estudante',
+      globalRole: 'USER',
+    };
+
+    const refreshSpy = jest.spyOn(axios, 'post').mockResolvedValue({
+      data: rotatedResponse,
+    });
+
+    const authorizationHeaders: string[] = [];
+    api.defaults.adapter = async (config) => {
+      const headers = config.headers as AxiosHeaders;
+      const auth = String(headers.get('Authorization') ?? '');
+      authorizationHeaders.push(auth);
+
+      if (auth === 'Bearer initial-access') {
+        throw new AxiosError('Unauthorized', '401', config, undefined, {
+          data: { message: 'Expired' },
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: {},
+          config,
+        });
+      }
+
+      return {
+        data: { recovered: true },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    };
+
+    const response = await api.get<{ recovered: boolean }>('/users/me');
+
+    expect(response.data).toEqual({ recovered: true });
+    expect(authorizationHeaders).toEqual(['Bearer initial-access', 'Bearer rotated-access']);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+    expect(setItemMock).toHaveBeenCalledWith(
+      SECURE_STORAGE_KEYS.ACCESS_TOKEN,
+      'rotated-access',
+      { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
+    );
+    expect(setItemMock).toHaveBeenCalledWith(
+      SECURE_STORAGE_KEYS.REFRESH_TOKEN,
+      'rotated-refresh',
+      { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
+    );
+    expect(await secureTokenStorage.getAccessToken()).toBe('rotated-access');
+    expect(await secureTokenStorage.getRefreshToken()).toBe('rotated-refresh');
   });
 });

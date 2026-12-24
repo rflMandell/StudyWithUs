@@ -1,12 +1,15 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Link } from 'expo-router';
+import { type Href, Link } from 'expo-router';
 
 import { Button, ScreenContainer, Text } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/theme';
 
 export default function NotFoundScreen() {
   const { spacing } = useTheme();
+  const { isAuthenticated } = useAuth();
+  const targetHref = (isAuthenticated ? '/(tabs)' : '/(auth)/login') as Href;
 
   return (
     <ScreenContainer scrollable={false}>
@@ -18,8 +21,11 @@ export default function NotFoundScreen() {
         <Text variant="bodyMuted" style={{ textAlign: 'center', marginBottom: spacing.sm }}>
           O caminho acessado não existe neste aplicativo.
         </Text>
-        <Link href="/" asChild>
-          <Button title="Voltar para o início" variant="primary" />
+        <Link href={targetHref} asChild>
+          <Button
+            title={isAuthenticated ? 'Voltar para o início' : 'Ir para o login'}
+            variant="primary"
+          />
         </Link>
       </View>
     </ScreenContainer>

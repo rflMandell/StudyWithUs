@@ -116,3 +116,35 @@ export interface FollowRequestItem {
   requesterAvatarUrl?: string | null;
   createdAt: string;
 }
+
+export type OAuthProvider = 'google' | 'apple';
+
+export interface OAuthLoginRequest {
+  idToken: string;
+  name?: string;
+  deviceId?: string;
+}
+
+export interface TwoFactorSetupResponse {
+  secret: string;
+  otpAuthUri: string;
+}
+
+export interface TwoFactorVerifyRequest {
+  code: string;
+}
+
+export interface TwoFactorVerifyResponse {
+  totpEnabled: boolean;
+}
+
+export interface AdminSecuritySession {
+  userId: string;
+  username: string;
+  email: string;
+  name: string;
+  globalRole: GlobalRole;
+  totpEnabled: boolean;
+  totpEligible: boolean;
+  accessTokenTtlSeconds: number;
+}

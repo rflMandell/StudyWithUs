@@ -13,17 +13,82 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.studywithus.app"
+      "bundleIdentifier": "com.studywithus.app",
+      "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:studywithus.app",
+        "applinks:www.studywithus.app"
+      ],
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Usamos o Face ID para proteger e desbloquear sua conta no StudyWithUs."
+      }
     },
     "android": {
       "package": "com.studywithus.app",
       "adaptiveIcon": {
         "backgroundColor": "#7c3aed"
-      }
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "studywithus.app",
+              "pathPrefix": "/posts"
+            },
+            {
+              "scheme": "https",
+              "host": "studywithus.app",
+              "pathPrefix": "/u"
+            },
+            {
+              "scheme": "https",
+              "host": "studywithus.app",
+              "pathPrefix": "/communities"
+            },
+            {
+              "scheme": "https",
+              "host": "www.studywithus.app",
+              "pathPrefix": "/posts"
+            },
+            {
+              "scheme": "https",
+              "host": "www.studywithus.app",
+              "pathPrefix": "/u"
+            },
+            {
+              "scheme": "https",
+              "host": "www.studywithus.app",
+              "pathPrefix": "/communities"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "studywithus"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Permitir que o StudyWithUs use o Face ID para desbloquear o aplicativo."
+        }
+      ],
+      "expo-apple-authentication",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true

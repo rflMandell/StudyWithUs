@@ -1,5 +1,15 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useColorScheme } from 'react-native';
+
+import { getStoredThemeMode, setStoredThemeMode } from '@/services/secureStorage';
 
 import {
   getThemeTokens,
@@ -32,23 +42,50 @@ export interface ThemeProviderProps {
   initialMode?: ThemeMode;
 }
 
-export function ThemeProvider({ children, initialMode = 'system' }: ThemeProviderProps) {
+export function ThemeProvider({ children, initialMode }: ThemeProviderProps) {
   const systemScheme = useColorScheme();
-  const [theme, setThemeState] = useState<ThemeMode>(initialMode);
+  const [theme, setThemeState] = useState<ThemeMode>(initialMode ?? 'system');
+  const themeRef = useRef<ThemeMode>(theme);
+
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    if (initialMode !== undefined) {
+      return;
+    }
+    let cancelled = false;
+    void getStoredThemeMode()
+      .then((storedMode) => {
+        if (!cancelled && storedMode !== null && storedMode !== themeRef.current) {
+          themeRef.current = storedMode;
+          setThemeState(storedMode);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [initialMode]);
 
   const resolvedTheme: ResolvedTheme =
     theme === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : theme;
 
   const setTheme = useCallback((mode: ThemeMode) => {
+    themeRef.current = mode;
     setThemeState(mode);
+    void setStoredThemeMode(mode).catch(() => {});
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((current) => {
-      const currentResolved: ResolvedTheme =
-        current === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : current;
-      return currentResolved === 'dark' ? 'light' : 'dark';
-    });
+    const current = themeRef.current;
+    const currentResolved: ResolvedTheme =
+      current === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : current;
+    const nextMode: ThemeMode = currentResolved === 'dark' ? 'light' : 'dark';
+    themeRef.current = nextMode;
+    setThemeState(nextMode);
+    void setStoredThemeMode(nextMode).catch(() => {});
   }, [systemScheme]);
 
   const value = useMemo<ThemeContextValue>(() => {

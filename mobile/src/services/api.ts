@@ -1,9 +1,7 @@
 import { Platform } from 'react-native';
-import {
-  createApiClient,
-  createMemoryTokenStorage,
-  type TokenStorage,
-} from '@studywithus/shared/api';
+import { createApiClient, type TokenStorage } from '@studywithus/shared/api';
+
+import { secureTokenStorage } from './secureStorage';
 
 export function resolveApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
@@ -17,7 +15,7 @@ export function resolveApiBaseUrl(): string {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
-let activeTokenStorage: TokenStorage = createMemoryTokenStorage();
+let activeTokenStorage: TokenStorage = secureTokenStorage;
 const unauthorizedListeners = new Set<() => void>();
 
 const delegatingTokenStorage: TokenStorage = {

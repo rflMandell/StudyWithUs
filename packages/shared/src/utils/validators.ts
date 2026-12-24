@@ -7,6 +7,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 const LETTER_PATTERN = /[a-zA-Z]/;
 const NUMBER_PATTERN = /\d/;
+const TOTP_PATTERN = /^\d{6}$/;
 
 export function isValidEmail(email: string): boolean {
   if (typeof email !== 'string') {
@@ -95,6 +96,28 @@ export function validateStudyDurationMinutes(minutes: number): ValidationResult 
   }
   if (minutes < 1 || minutes > 1440) {
     return { valid: false, error: 'A duração de estudo deve estar entre 1 e 1440 minutos.' };
+  }
+  return { valid: true };
+}
+
+export function validateName(name: string): ValidationResult {
+  if (typeof name !== 'string' || !name.trim()) {
+    return { valid: false, error: 'O nome é obrigatório.' };
+  }
+  const trimmed = name.trim();
+  if (trimmed.length < 2 || trimmed.length > 100) {
+    return { valid: false, error: 'O nome deve ter entre 2 e 100 caracteres.' };
+  }
+  return { valid: true };
+}
+
+export function validateTotpCode(code: string): ValidationResult {
+  if (typeof code !== 'string' || !code.trim()) {
+    return { valid: false, error: 'Informe o código de 6 dígitos.' };
+  }
+  const normalized = code.replace(/\s+/g, '');
+  if (!TOTP_PATTERN.test(normalized)) {
+    return { valid: false, error: 'O código 2FA deve conter exatamente 6 dígitos numéricos.' };
   }
   return { valid: true };
 }

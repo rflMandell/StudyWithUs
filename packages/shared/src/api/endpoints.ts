@@ -74,6 +74,14 @@ export const API_ENDPOINTS = {
     UNREAD_COUNT: '/notifications/unread-count',
     MARK_READ: (notificationId: string) => `/notifications/${notificationId}/read`,
     READ_ALL: '/notifications/read-all',
+    DEVICES: '/notifications/devices',
+    DEVICE_BY_TOKEN: (token: string) => `/notifications/devices/${encodeURIComponent(token)}`,
+  },
+  SECURITY: {
+    SESSION: '/admin/security/session',
+    TWO_FACTOR_SETUP: '/admin/security/2fa/setup',
+    TWO_FACTOR_VERIFY: '/admin/security/2fa/verify',
+    TWO_FACTOR_DISABLE: '/admin/security/2fa',
   },
   MEDIA: {
     UPLOADS: '/uploads',

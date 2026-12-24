@@ -1,66 +1,122 @@
 import React from 'react';
-import { Appearance, type ColorSchemeName } from 'react-native';
+import { Text as RNText } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import type { User } from '@studywithus/shared/types';
+import { formatPoints, formatStreak, formatXp } from '@studywithus/shared/utils';
 
-import { ThemeProvider, type ThemeMode } from '@/theme';
-import HomeScreen from '../../app/index';
+import { AuthContext, type AuthContextValue } from '@/context/AuthContext';
+import { ThemeProvider, useTheme, type ThemeMode } from '@/theme';
 
-function renderHome(initialMode: ThemeMode = 'light') {
+import HomeScreen from '../../app/(tabs)/index';
+
+const mockedUseRouter = jest.mocked(useRouter);
+
+const AUTHENTICATED_USER: User = {
+  id: 'user-home-1',
+  username: 'ana.silva',
+  name: 'Ana Silva',
+  email: 'ana@studywithus.app',
+  course: 'Engenharia de Software',
+  status: 'ACTIVE',
+  lifetimePoints: 1450,
+  currentStreak: 12,
+  totalXp: 320,
+  createdAt: '2025-01-01T00:00:00.000Z',
+};
+
+function createAuthValue(user: User | null = AUTHENTICATED_USER): AuthContextValue {
+  return {
+    user,
+    status: user ? 'authenticated' : 'unauthenticated',
+    isLoading: false,
+    isAuthenticated: user !== null,
+    needsOnboarding: false,
+    pendingDeepLink: null,
+    login: jest.fn(),
+    register: jest.fn(),
+    loginWithOAuth: jest.fn(),
+    logout: jest.fn(),
+    refreshUser: jest.fn(),
+    updateProfile: jest.fn(),
+    completeOnboarding: jest.fn(),
+    skipOnboarding: jest.fn(),
+    setPendingDeepLink: jest.fn(),
+    consumePendingDeepLink: jest.fn(() => null),
+  };
+}
+
+function ThemeModeProbe() {
+  const { resolvedTheme } = useTheme();
+  return <RNText testID="theme-probe">{`Tema: ${resolvedTheme}`}</RNText>;
+}
+
+function renderHome(initialMode: ThemeMode = 'light', user: User | null = AUTHENTICATED_USER) {
   return render(
     <SafeAreaProvider>
       <ThemeProvider initialMode={initialMode}>
-        <HomeScreen />
+        <AuthContext.Provider value={createAuthValue(user)}>
+          <ThemeModeProbe />
+          <HomeScreen />
+        </AuthContext.Provider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
 }
 
 describe('HomeScreen', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
+  const mockPush = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedUseRouter.mockReturnValue({
+      push: mockPush,
+      replace: jest.fn(),
+      back: jest.fn(),
+      canGoBack: jest.fn(() => true),
+      setParams: jest.fn(),
+    } as unknown as ReturnType<typeof useRouter>);
   });
 
-  it('renders brand title and formatted metrics from @studywithus/shared', () => {
+  it('renders greeting with authenticated user name and formatted metrics from @studywithus/shared', () => {
     const { getByText } = renderHome('light');
 
     expect(getByText('StudyWithUs')).toBeTruthy();
-    expect(getByText('Mobile Foundation')).toBeTruthy();
-    expect(getByText('12 dias')).toBeTruthy();
-    expect(getByText('1.450 pts')).toBeTruthy();
-    expect(getByText('320 XP')).toBeTruthy();
-    expect(getByText('1h 35min')).toBeTruthy();
+    expect(getByText('Olá, Ana Silva')).toBeTruthy();
+    expect(getByText('Engenharia de Software')).toBeTruthy();
+    expect(getByText(formatStreak(12))).toBeTruthy();
+    expect(getByText(formatPoints(1450))).toBeTruthy();
+    expect(getByText(formatXp(320))).toBeTruthy();
   });
 
-  it('toggles between Light, Dark, and System themes and updates UI badge', () => {
-    jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('dark' as ColorSchemeName);
+  it('toggles theme between light and dark when theme-toggle-button is pressed', () => {
+    const { getByTestId } = renderHome('light');
 
-    const { getByTestId, getByText } = renderHome('light');
-
-    expect(getByText('Ativo: Claro')).toBeTruthy();
+    expect(getByTestId('theme-probe').props.children).toBe('Tema: light');
 
     fireEvent.press(getByTestId('theme-toggle-button'));
-    expect(getByText('Ativo: Escuro')).toBeTruthy();
+    expect(getByTestId('theme-probe').props.children).toBe('Tema: dark');
 
-    fireEvent.press(getByTestId('theme-option-light'));
-    expect(getByText('Ativo: Claro')).toBeTruthy();
-
-    fireEvent.press(getByTestId('theme-option-dark'));
-    expect(getByText('Ativo: Escuro')).toBeTruthy();
-
-    fireEvent.press(getByTestId('theme-option-system'));
-    expect(getByText('Ativo: Escuro')).toBeTruthy();
+    fireEvent.press(getByTestId('theme-toggle-button'));
+    expect(getByTestId('theme-probe').props.children).toBe('Tema: light');
   });
 
-  it('shows live email validation feedback using shared validateEmail', () => {
-    const { getByPlaceholderText, getByText, queryByText } = renderHome('light');
-    const input = getByPlaceholderText('voce@studywithus.com');
+  it('navigates via quick navigation shortcuts', () => {
+    const { getByTestId } = renderHome('light');
 
-    fireEvent.changeText(input, 'email-invalido');
-    expect(getByText('Informe um e-mail válido.')).toBeTruthy();
+    fireEvent.press(getByTestId('home-shortcut-communities'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/communities');
 
-    fireEvent.changeText(input, 'estudante@studywithus.com');
-    expect(queryByText('Informe um e-mail válido.')).toBeNull();
-    expect(getByText('E-mail válido!')).toBeTruthy();
+    fireEvent.press(getByTestId('home-shortcut-profile'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/profile');
+
+    fireEvent.press(getByTestId('home-shortcut-two-factor'));
+    expect(mockPush).toHaveBeenCalledWith('/security/two-factor');
+
+    fireEvent.press(getByTestId('home-shortcut-settings'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/settings');
+
+    expect(mockPush).toHaveBeenCalledTimes(4);
   });
 });

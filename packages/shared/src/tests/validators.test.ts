@@ -4,8 +4,10 @@ import {
   validateCheckinCaption,
   validateCommunityName,
   validateEmail,
+  validateName,
   validatePassword,
   validateStudyDurationMinutes,
+  validateTotpCode,
   validateUsername,
 } from '../utils/validators';
 
@@ -101,6 +103,36 @@ describe('validators', () => {
       expect(validateStudyDurationMinutes(1441).valid).toBe(false);
       expect(validateStudyDurationMinutes(Number.NaN).valid).toBe(false);
       expect(validateStudyDurationMinutes(Number.POSITIVE_INFINITY).valid).toBe(false);
+    });
+  });
+
+  describe('validateName', () => {
+    it('accepts valid names including boundaries', () => {
+      expect(validateName('An')).toEqual({ valid: true });
+      expect(validateName('Ana Maria Silva')).toEqual({ valid: true });
+      expect(validateName('a'.repeat(100))).toEqual({ valid: true });
+    });
+
+    it('rejects empty, too short, or too long names', () => {
+      expect(validateName('').valid).toBe(false);
+      expect(validateName('   ').valid).toBe(false);
+      expect(validateName('A').valid).toBe(false);
+      expect(validateName('a'.repeat(101)).valid).toBe(false);
+    });
+  });
+
+  describe('validateTotpCode', () => {
+    it('accepts exactly 6 numeric digits with optional whitespace', () => {
+      expect(validateTotpCode('123456')).toEqual({ valid: true });
+      expect(validateTotpCode(' 123 456 ')).toEqual({ valid: true });
+    });
+
+    it('rejects empty, short, long, or non-numeric codes', () => {
+      expect(validateTotpCode('').valid).toBe(false);
+      expect(validateTotpCode('   ').valid).toBe(false);
+      expect(validateTotpCode('12345').valid).toBe(false);
+      expect(validateTotpCode('1234567').valid).toBe(false);
+      expect(validateTotpCode('12a456').valid).toBe(false);
     });
   });
 });
