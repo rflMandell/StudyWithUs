@@ -81,7 +81,7 @@ CHECKIN_JSON=$(curl -s -X POST "${BASE_URL}/api/v1/checkins" \
     -d "{
         \"communityId\": \"${COMMUNITY_ID}\",
         \"caption\": \"Smoke test study checkin\",
-        \"mediaKeys\": [\"notes_page_1.png\"]
+        \"mediaKeys\": []
     }")
 
 CHECKIN_ID=$(echo "$CHECKIN_JSON" | grep -o '"id":"[^"]*' | head -n 1 | cut -d'"' -f4)
