@@ -13,6 +13,17 @@ frontend/dist/
 frontend/.env
 node_modules/
 dist/
+packages/shared/dist/
+*.tsbuildinfo
+
+# Mobile (Expo)
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/ios/
+mobile/android/
+mobile/.env
+mobile/.env*.local
 
 # IDE
 .idea/

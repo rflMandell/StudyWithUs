@@ -1,0 +1,29 @@
+{
+  "name": "studywithus-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/shared",
+    "frontend",
+    "mobile"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@studywithus/shared",
+    "build:frontend": "npm run build:shared && npm run build --workspace=studywithus-frontend",
+    "typecheck": "npm run build:shared && npm run typecheck --workspace=@studywithus/shared && npm run typecheck --workspace=studywithus-frontend && npm run typecheck --workspace=studywithus-mobile",
+    "lint": "npm run lint --workspace=@studywithus/shared && npm run lint --workspace=studywithus-frontend && npm run lint --workspace=studywithus-mobile",
+    "test:shared": "npm run test --workspace=@studywithus/shared",
+    "test:frontend": "npm run test --workspace=studywithus-frontend",
+    "test:mobile": "npm run test --workspace=studywithus-mobile",
+    "test": "npm run build:shared && npm run test:shared && npm run test:frontend && npm run test:mobile",
+    "dev:frontend": "npm run dev --workspace=studywithus-frontend",
+    "dev:mobile": "npm run start --workspace=studywithus-mobile"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.15.0",
+    "eslint": "^9.15.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "globals": "^15.12.0",
+    "typescript-eslint": "^8.15.0"
+  }
+}

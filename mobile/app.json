@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "StudyWithUs",
+    "slug": "studywithus",
+    "scheme": "studywithus",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#ffffff",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.studywithus.app"
+    },
+    "android": {
+      "package": "com.studywithus.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#7c3aed"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

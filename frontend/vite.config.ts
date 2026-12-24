@@ -4,6 +4,14 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    include: ['@studywithus/shared', '@studywithus/shared/api', '@studywithus/shared/utils'],
+  },
+  build: {
+    commonjsOptions: {
+      include: [/packages[\\/]shared/, /node_modules/],
+    },
+  },
   server: {
     port: 5173,
     proxy: {
