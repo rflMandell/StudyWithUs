@@ -107,10 +107,10 @@ jobs:
         run: docker compose up -d --build --wait
 
       - name: Run backend E2E smoke test
-        run: bash scripts/smoke-test.sh http://localhost:8080
+        run: bash scripts/smoke-test.sh http://127.0.0.1:8080
 
       - name: Verify frontend Nginx is serving
-        run: curl -fsS http://localhost:3000/ > /dev/null
+        run: curl -fsS http://127.0.0.1:3000/ > /dev/null
 
       - name: Dump container logs on failure
         if: failure()

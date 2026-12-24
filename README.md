@@ -9,12 +9,12 @@
 ### Backend
 - **Linguagem & Framework**: Java 21 LTS, Spring Boot 3.3.4
 - **Segurança**: Spring Security com JWT stateless, refresh tokens rotativos, BCrypt, RBAC global (`USER`, `SUPPORT`, `ADMIN`, `SUPER_ADMIN`), sessões administrativas endurecidas (TTL reduzido e verificação de conta ativa) e 2FA/TOTP (RFC 6238)
-- **Persistência**: PostgreSQL 16 com migrações versionadas via Flyway (`db/migration/V1__initial_schema.sql` até `V17__add_user_banner_url.sql`)
+- **Persistência**: PostgreSQL 16 com migrações versionadas via Flyway (`db/migration/V1__initial_schema.sql` até `V18__add_media_asset_orphaned_at.sql`)
 - **Cache, Feeds & Rate Limiting**: Redis 7 com timelines materializadas (fan-out assíncrono), leaderboards de ligas, compressão de cache e fallback resiliente para PostgreSQL / memória
-- **Armazenamento de Mídia**: Object Storage compatível com S3 (MinIO via AWS SDK v2) ativo por padrão em desenvolvimento local e produção, com conversão automática de imagens para **WebP**, política de leitura pública automática, validação de MIME real (magic bytes), URLs pré-assinadas e *Circuit Breaker* (fallback `local` apenas para suítes de testes automatizados)
+- **Armazenamento de Mídia**: Object Storage compatível com S3 (MinIO via AWS SDK v2) ativo por padrão em desenvolvimento local e produção, com redimensionamento/compressão no cliente (incluindo suporte a HEIC/HEIF e fallback para Safari), conversão automática para **WebP**, validação de MIME real (magic bytes), rejeição de imagens corrompidas/poliglotas (`422 CORRUPT_IMAGE`), limpeza agendada de mídias órfãs (`ORPHANED`), URLs pré-assinadas e *Circuit Breaker* (fallback `local` apenas para suítes de testes automatizados)
 - **Realtime**: Server-Sent Events (SSE) via `SseEmitter` com heartbeat periódico e auto-reconnect
 - **Arquitetura**: Clean/Hexagonal Architecture (`Presentation` $\to$ `Application` $\to$ `Domain` $\leftarrow$ `Infrastructure`) validada com ArchUnit
-- **Observabilidade & Auditoria**: Spring Boot Actuator com métricas Micrometer, health checks detalhados, `X-Trace-Id` distribuído, logs centralizados em JSON (`system_logs`) com ingestão assíncrona, mascaramento de dados sensíveis e política de retenção configurável, logs de auditoria administrativa imutáveis e templates para Prometheus/Grafana (`docs/observability/`)
+- **Observabilidade & Auditoria**: Spring Boot Actuator com métricas Micrometer, health checks detalhados, `X-Trace-Id` distribuído, logs centralizados em JSON (`system_logs`) com ingestão assíncrona, mascaramento de dados sensíveis e política de retenção configurável e logs de auditoria administrativa imutáveis
 
 ### Frontend
 - **Framework**: React 18, Vite, TypeScript
@@ -24,8 +24,9 @@
 
 ### Infraestrutura & Deploy
 - **Containers**: Docker multi-stage builds para backend e frontend
-- **Orquestração**: Docker Compose com health checks encadeados (PostgreSQL, Redis, MinIO, Backend, Frontend)
+- **Orquestração**: Docker Compose com health checks encadeados via `127.0.0.1` (PostgreSQL, Redis, MinIO, Backend, Frontend)
 - **Reverse Proxy**: Nginx 1.25 com compressão gzip e proxy de API, SSE e mídia S3 (`/studywithus-media/`)
+- **CI Pipeline (GitHub Actions)**: Workflow em `.github/workflows/ci.yml` com build e testes do Backend (Java 21), Typecheck/Vitest/Build do Frontend (Node 20) e validação E2E completa com Docker Compose + Smoke Test
 
 ---
 
@@ -110,7 +111,7 @@ cd backend
 ./mvnw test
 ```
 
-### Frontend (114 testes em 26 arquivos)
+### Frontend (120 testes em 26 arquivos)
 Inclui testes de componentes, autenticação, privacidade e seguidores, comentários/respostas, posts standalone, subfeeds, paginação por cursor, modais/lightbox, notificações em tempo real e fluxos E2E do painel `/admin` com Vitest:
 ```bash
 cd frontend
@@ -134,15 +135,14 @@ O script executa automaticamente:
 3. `GET /api/v1/users/me` (Consulta de perfil com JWT)
 4. `POST /api/v1/communities` (Criação de comunidade)
 5. `POST /api/v1/checkins` (Publicação de check-in de estudo com idempotência e +10 pontos)
-6. `GET /api/v1/communities/{id}/rankings/current` (Consulta de ranking recalculado)
+6. `GET /api/v1/communities/{id}/ranking` (Consulta de ranking recalculado)
 7. `GET /api/v1/communities/{id}/streaks/me` (Consulta de sequência e recorde)
 
 ---
 
-## Observabilidade & Documentação
+## Observabilidade & Métricas
 
-- **Prometheus & Grafana**: Configurações base disponíveis em `docs/observability/prometheus.yml` e `docs/observability/grafana-phase3-dashboard.json` consumindo `/actuator/metrics`.
-- **Documentação Técnica**: Consulte o índice completo em `docs/00_INDICE.md` e o contrato da API em `docs/05_API_OPENAPI.md`.
+- **Actuator**: Endpoints `/actuator/health`, `/actuator/info` e `/actuator/metrics` disponíveis no backend (e via proxy em `/actuator/` no Nginx) para monitoramento de integridade e coleta de métricas Micrometer.
 
 ---
 

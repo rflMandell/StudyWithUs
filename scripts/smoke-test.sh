@@ -94,7 +94,7 @@ echo "OK (ID: ${CHECKIN_ID})"
 
 # 6. Check ranking
 echo -n "[6/7] Checking community ranking... "
-RANKING_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/v1/communities/${COMMUNITY_ID}/rankings/current" \
+RANKING_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/v1/communities/${COMMUNITY_ID}/ranking" \
     -H "Authorization: Bearer ${ACCESS_TOKEN}")
 if [ "$RANKING_STATUS" != "200" ]; then
     echo "FAILED (HTTP ${RANKING_STATUS})"
