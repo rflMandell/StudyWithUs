@@ -1,74 +1,326 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { type Href, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  type ListRenderItem,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { type Href, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
+import {
+  AlertCircle,
   BookOpen,
-  ChevronRight,
   Flame,
   Moon,
-  Settings,
-  ShieldCheck,
+  Plus,
+  RefreshCw,
   Sparkles,
   Sun,
-  User as UserIcon,
-  Users,
+  Trophy,
 } from 'lucide-react-native';
+import type { Checkin, FeedItem } from '@studywithus/shared/types';
 import { formatPoints, formatStreak, formatXp } from '@studywithus/shared/utils';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Badge, Card, ScreenContainer, Text } from '@/components/ui';
+import {
+  FeedPostCard,
+  ImageLightboxModal,
+  InlineComposerCard,
+  NativeCameraModal,
+  OfflineQueueBanner,
+  PostComposerModal,
+  SubfeedBar,
+} from '@/components/social';
+import { Badge, Button, Card, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { useOfflineSync } from '@/context/OfflineSyncContext';
+import { type FeedDisplayItem, useFeed } from '@/hooks/useFeed';
+import { useRealtimeSync } from '@/hooks/useRealtimeSync';
+import { toggleCheckinLike } from '@/services/checkinService';
+import type { FeedScope } from '@/services/feedService';
 import { useTheme } from '@/theme';
 
-interface QuickShortcut {
-  id: string;
-  label: string;
-  subtitle: string;
-  href: Href;
-  icon: React.ReactNode;
+interface LightboxState {
+  visible: boolean;
+  urls: string[];
+  index: number;
 }
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { user, refreshUser } = useAuth();
   const { isDark, colors, radii, spacing, toggleTheme } = useTheme();
+  const offlineSync = useOfflineSync();
+
+  const [activeScope, setActiveScope] = useState<FeedScope>('for-you');
+  const [hasNewPosts, setHasNewPosts] = useState(false);
+
+  const [composerVisible, setComposerVisible] = useState(false);
+  const [composerImageUri, setComposerImageUri] = useState<string | null>(null);
+  const [composerImageFilename, setComposerImageFilename] = useState<string | null>(null);
+  const [quickCameraVisible, setQuickCameraVisible] = useState(false);
+
+  const [likeOverrides, setLikeOverrides] = useState<
+    Record<string, { liked: boolean; count: number }>
+  >({});
+  const [lightbox, setLightbox] = useState<LightboxState>({
+    visible: false,
+    urls: [],
+    index: 0,
+  });
+
+  const feed = useFeed(activeScope);
+
+  const activeCommunity = useMemo(
+    () =>
+      activeScope === 'for-you'
+        ? null
+        : feed.communities.find((c) => c.id === activeScope) ?? null,
+    [activeScope, feed.communities],
+  );
+
+  const latestServerItemId = useMemo(() => {
+    const firstServer = feed.items.find((item) => !item.offlineStatus);
+    return firstServer?.id ?? null;
+  }, [feed.items]);
+
+  const handleRefresh = useCallback(async () => {
+    setHasNewPosts(false);
+    setLikeOverrides({});
+    await feed.refresh();
+  }, [feed]);
+
+  useRealtimeSync({
+    activeScope,
+    latestFeedItemId: latestServerItemId,
+    onNewPostsDetected: useCallback(() => {
+      setHasNewPosts(true);
+    }, []),
+    onForegroundSync: useCallback(() => {
+      void feed.refresh();
+    }, [feed]),
+  });
+
+  const handleSelectScope = useCallback((nextScope: FeedScope) => {
+    setActiveScope(nextScope);
+    setHasNewPosts(false);
+  }, []);
+
+  const handleOpenComposer = useCallback((uri?: string | null, filename?: string | null) => {
+    setComposerImageUri(uri ?? null);
+    setComposerImageFilename(filename ?? null);
+    setComposerVisible(true);
+  }, []);
+
+  const handleQuickGallery = useCallback(async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert(
+          'Permissão necessária',
+          'Permita o acesso à galeria para anexar uma foto no seu check-in.',
+        );
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.9,
+        allowsEditing: false,
+      });
+      if (!result.canceled && result.assets[0]?.uri) {
+        handleOpenComposer(result.assets[0].uri, result.assets[0].fileName ?? undefined);
+      }
+    } catch {
+      Alert.alert('Erro ao abrir galeria', 'Não foi possível selecionar uma imagem.');
+    }
+  }, [handleOpenComposer]);
+
+  const handleQuickCameraPhoto = useCallback(
+    (uri: string, filename?: string) => {
+      setQuickCameraVisible(false);
+      handleOpenComposer(uri, filename);
+    },
+    [handleOpenComposer],
+  );
+
+  const handlePublished = useCallback(
+    (checkin: Checkin) => {
+      const optimisticFromServer: FeedItem = {
+        id: checkin.id,
+        userId: checkin.userId,
+        authorUsername: checkin.authorUsername ?? user?.username,
+        authorName: checkin.authorName ?? user?.name,
+        authorAvatarUrl: checkin.authorAvatarUrl ?? user?.avatarUrl ?? null,
+        authorLevel: checkin.authorLevel ?? user?.level,
+        authorTitle: checkin.authorTitle ?? user?.activeTitle,
+        authorAvatarBorder: checkin.authorAvatarBorder ?? user?.activeAvatarBorder,
+        communityId: checkin.communityId ?? null,
+        communityName: checkin.communityName ?? activeCommunity?.name ?? null,
+        caption: checkin.caption ?? '',
+        mediaKeys: checkin.mediaKeys ?? [],
+        mediaUrls: checkin.mediaUrls ?? [],
+        commentsCount: checkin.commentsCount ?? 0,
+        likesCount: checkin.likesCount ?? 0,
+        likedByCurrentUser: checkin.likedByCurrentUser ?? false,
+        countsAsCheckin: checkin.countsAsCheckin ?? true,
+        createdAt: checkin.createdAt,
+      };
+      feed.prependServerItem(optimisticFromServer);
+      void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      if (checkin.countsAsCheckin !== false) {
+        void refreshUser();
+      }
+      setHasNewPosts(false);
+    },
+    [activeCommunity?.name, feed, queryClient, refreshUser, user],
+  );
+
+  const handleToggleLike = useCallback(
+    async (item: FeedItem) => {
+      if (item.id.startsWith('offline-')) {
+        return;
+      }
+
+      const currentOverride = likeOverrides[item.id];
+      const prevLiked = currentOverride?.liked ?? Boolean(item.likedByCurrentUser);
+      const prevCount = currentOverride?.count ?? (item.likesCount ?? 0);
+      const nextLiked = !prevLiked;
+      const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+
+      setLikeOverrides((prev) => ({
+        ...prev,
+        [item.id]: { liked: nextLiked, count: nextCount },
+      }));
+
+      if (!offlineSync.isOnline) {
+        offlineSync.enqueuePostLike({
+          checkinId: item.id,
+          desiredLiked: nextLiked,
+        });
+        return;
+      }
+
+      try {
+        const res = await toggleCheckinLike(item.id);
+        setLikeOverrides((prev) => ({
+          ...prev,
+          [item.id]: { liked: res.liked, count: res.likesCount },
+        }));
+      } catch (err) {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (!status) {
+          offlineSync.enqueuePostLike({
+            checkinId: item.id,
+            desiredLiked: nextLiked,
+          });
+          return;
+        }
+        setLikeOverrides((prev) => ({
+          ...prev,
+          [item.id]: { liked: prevLiked, count: prevCount },
+        }));
+      }
+    },
+    [likeOverrides, offlineSync],
+  );
+
+  const handlePressPost = useCallback(
+    (postId: string) => {
+      if (postId.startsWith('offline-')) {
+        return;
+      }
+      router.push(`/posts/${encodeURIComponent(postId)}` as Href);
+    },
+    [router],
+  );
+
+  const handlePressAuthor = useCallback(
+    (usernameOrId: string) => {
+      router.push(`/u/${encodeURIComponent(usernameOrId)}` as Href);
+    },
+    [router],
+  );
+
+  const handlePressCommunity = useCallback(
+    (communityId: string) => {
+      router.push(`/communities/${encodeURIComponent(communityId)}` as Href);
+    },
+    [router],
+  );
+
+  const handlePressImage = useCallback((urls: string[], index: number) => {
+    setLightbox({ visible: true, urls, index });
+  }, []);
+
+  const handleLoadMore = useCallback(() => {
+    if (feed.hasMore && !feed.isFetchingNextPage && !feed.isLoading) {
+      void feed.fetchNextPage();
+    }
+  }, [feed]);
+
+  const draft = offlineSync.loadDraft();
+  const hasDraft = Boolean(draft && (draft.caption.trim().length > 0 || draft.localMediaUri));
 
   const subtitle =
     user?.course || user?.institution || 'Pronto para sua próxima sessão de estudo?';
 
-  const shortcuts: QuickShortcut[] = [
-    {
-      id: 'communities',
-      label: 'Comunidades',
-      subtitle: 'Acesse grupos e atalhos',
-      href: '/(tabs)/communities' as Href,
-      icon: <Users size={18} color={colors.primary} />,
-    },
-    {
-      id: 'profile',
-      label: 'Perfil',
-      subtitle: 'Progresso e informações',
-      href: '/(tabs)/profile' as Href,
-      icon: <UserIcon size={18} color={colors.primary} />,
-    },
-    {
-      id: 'two-factor',
-      label: 'Segurança 2FA',
-      subtitle: 'Gerenciar autenticação TOTP',
-      href: '/security/two-factor' as Href,
-      icon: <ShieldCheck size={18} color={colors.primary} />,
-    },
-    {
-      id: 'settings',
-      label: 'Ajustes',
-      subtitle: 'Tema, biometria e sessão',
-      href: '/(tabs)/settings' as Href,
-      icon: <Settings size={18} color={colors.primary} />,
-    },
-  ];
+  const renderItem: ListRenderItem<FeedDisplayItem> = useCallback(
+    ({ item }) => {
+      const override = likeOverrides[item.id];
+      const displayItem: FeedDisplayItem = override
+        ? {
+            ...item,
+            likedByCurrentUser: override.liked,
+            likesCount: override.count,
+          }
+        : item;
 
-  return (
-    <ScreenContainer>
-      {/* Header */}
+      return (
+        <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.md }}>
+          <FeedPostCard
+            item={displayItem}
+            offlineStatus={displayItem.offlineStatus}
+            offlineError={displayItem.offlineError}
+            onPressPost={handlePressPost}
+            onPressAuthor={handlePressAuthor}
+            onPressCommunity={handlePressCommunity}
+            onPressImage={handlePressImage}
+            onToggleLike={(target) => {
+              void handleToggleLike(target);
+            }}
+            onRetryOffline={
+              displayItem.offlineActionId
+                ? () => {
+                    void offlineSync.retryAction(displayItem.offlineActionId!);
+                  }
+                : undefined
+            }
+          />
+        </View>
+      );
+    },
+    [
+      handlePressAuthor,
+      handlePressCommunity,
+      handlePressImage,
+      handlePressPost,
+      handleToggleLike,
+      likeOverrides,
+      offlineSync,
+      spacing.lg,
+      spacing.md,
+    ],
+  );
+
+  const listHeader = (
+    <View style={[styles.headerContainer, { paddingHorizontal: spacing.lg, gap: spacing.md }]}>
+      {/* Compact Greeting & Metrics Header */}
       <View style={[styles.headerRow, { gap: spacing.md }]}>
         <View style={styles.headerText}>
           <Badge
@@ -76,10 +328,10 @@ export default function HomeScreen() {
             variant="primary"
             icon={<BookOpen size={12} color={colors.primary} />}
           />
-          <Text variant="display" style={{ marginTop: spacing.sm }}>
+          <Text variant="h1" style={{ marginTop: spacing.xs }}>
             {`Olá, ${user?.name ?? 'estudante'}`}
           </Text>
-          <Text variant="bodyMuted" style={{ marginTop: spacing.xs }}>
+          <Text variant="caption" numberOfLines={1}>
             {subtitle}
           </Text>
         </View>
@@ -92,7 +344,7 @@ export default function HomeScreen() {
           style={({ pressed }) => [
             styles.iconToggle,
             {
-              backgroundColor: colors.bgSecondary,
+              backgroundColor: colors.bgCard,
               borderColor: colors.border,
               borderRadius: radii.pill,
               opacity: pressed ? 0.8 : 1,
@@ -108,102 +360,277 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      {/* Premium Summary Card */}
-      <Card variant="premium">
-        <View style={[styles.premiumHeader, { marginBottom: spacing.md }]}>
-          <View style={styles.rowCenter}>
-            <Sparkles size={18} color="#f5f2ff" />
-            <Text variant="h3" color="#ffffff">
-              Resumo de Estudo
-            </Text>
-          </View>
-          <View style={[styles.streakPill, { borderRadius: radii.pill }]}>
-            <Flame size={14} color="#fde68a" />
-            <Text variant="caption" color="#ffffff" style={{ fontWeight: '700' }}>
-              {formatStreak(user?.currentStreak ?? 0)}
-            </Text>
-          </View>
+      {/* Metrics Strip */}
+      <View style={[styles.metricsRow, { gap: spacing.sm }]}>
+        <View
+          style={[
+            styles.metricPill,
+            {
+              backgroundColor: colors.bgCard,
+              borderColor: colors.border,
+              borderRadius: radii.pill,
+            },
+          ]}
+        >
+          <Flame size={14} color={colors.warningText} />
+          <Text variant="caption" style={styles.metricValue}>
+            {formatStreak(user?.currentStreak ?? 0)}
+          </Text>
         </View>
 
-        <View style={[styles.metricsGrid, { gap: spacing.sm }]}>
-          <View style={[styles.metricTile, { borderRadius: radii.md, padding: spacing.md }]}>
-            <Text variant="caption" color="rgba(255,255,255,0.78)">
-              Pontos
-            </Text>
-            <Text variant="tabular" color="#ffffff" style={{ marginTop: 2 }}>
-              {formatPoints(user?.lifetimePoints ?? 0)}
-            </Text>
-          </View>
-
-          <View style={[styles.metricTile, { borderRadius: radii.md, padding: spacing.md }]}>
-            <Text variant="caption" color="rgba(255,255,255,0.78)">
-              Experiência
-            </Text>
-            <Text variant="tabular" color="#ffffff" style={{ marginTop: 2 }}>
-              {formatXp(user?.totalXp ?? 0)}
-            </Text>
-          </View>
+        <View
+          style={[
+            styles.metricPill,
+            {
+              backgroundColor: colors.bgCard,
+              borderColor: colors.border,
+              borderRadius: radii.pill,
+            },
+          ]}
+        >
+          <Trophy size={14} color={colors.primary} />
+          <Text variant="caption" style={styles.metricValue}>
+            {formatPoints(user?.lifetimePoints ?? 0)}
+          </Text>
         </View>
-      </Card>
 
-      {/* Quick Shortcuts */}
-      <Card variant="elevated">
-        <Text variant="h3" style={{ marginBottom: spacing.md }}>
-          Atalhos rápidos
+        <View
+          style={[
+            styles.metricPill,
+            {
+              backgroundColor: colors.bgCard,
+              borderColor: colors.border,
+              borderRadius: radii.pill,
+            },
+          ]}
+        >
+          <Sparkles size={14} color={colors.lilac} />
+          <Text variant="caption" style={styles.metricValue}>
+            {formatXp(user?.totalXp ?? 0)}
+          </Text>
+        </View>
+      </View>
+
+      {/* Subfeed Tabs */}
+      <SubfeedBar
+        communities={feed.communities}
+        activeScope={activeScope}
+        onSelectScope={handleSelectScope}
+      />
+
+      {/* Offline Queue Status Banner */}
+      <OfflineQueueBanner />
+
+      {/* New Posts Realtime Banner */}
+      {hasNewPosts ? (
+        <Pressable
+          testID="new-posts-banner"
+          accessibilityRole="button"
+          accessibilityLabel="Você possui novos posts! Atualizar feed"
+          onPress={() => {
+            void handleRefresh();
+          }}
+          style={({ pressed }) => [
+            styles.newPostsBanner,
+            {
+              backgroundColor: colors.primarySolid,
+              borderRadius: radii.pill,
+              paddingVertical: spacing.sm,
+              paddingHorizontal: spacing.lg,
+              opacity: pressed ? 0.9 : 1,
+            },
+          ]}
+        >
+          <RefreshCw size={14} color="#ffffff" />
+          <Text variant="label" color="#ffffff">
+            Você possui novos posts! Atualizar feed
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {/* Inline Composer Card */}
+      <InlineComposerCard
+        communityName={activeCommunity?.name ?? null}
+        userName={user?.name ?? null}
+        hasDraft={hasDraft}
+        onOpenComposer={() => handleOpenComposer()}
+        onOpenCamera={() => setQuickCameraVisible(true)}
+        onPickGallery={() => {
+          void handleQuickGallery();
+        }}
+      />
+    </View>
+  );
+
+  const listEmpty = feed.isLoading ? (
+    <View style={[styles.stateBox, { paddingHorizontal: spacing.lg, gap: spacing.sm }]}>
+      <ActivityIndicator size="large" color={colors.primary} />
+      <Text variant="bodyMuted">Carregando feed...</Text>
+    </View>
+  ) : feed.isError ? (
+    <View style={{ paddingHorizontal: spacing.lg }}>
+      <Card
+        variant="secondary"
+        style={[
+          styles.errorCard,
+          {
+            backgroundColor: colors.dangerLight,
+            borderColor: colors.dangerBorder,
+            gap: spacing.sm,
+          },
+        ]}
+      >
+        <AlertCircle size={24} color={colors.danger} />
+        <Text variant="label" color={colors.dangerText}>
+          Não foi possível carregar o feed
         </Text>
-        <View style={{ gap: spacing.sm }}>
-          {shortcuts.map((item) => (
-            <Pressable
-              key={item.id}
-              testID={`home-shortcut-${item.id}`}
-              accessibilityRole="button"
-              onPress={() => router.push(item.href)}
-              style={({ pressed }) => [
-                styles.shortcutRow,
-                {
-                  backgroundColor: pressed ? colors.bgSecondaryHover : colors.bgSecondary,
-                  borderColor: colors.border,
-                  borderRadius: radii.md,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.md,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.shortcutIcon,
-                  {
-                    backgroundColor: colors.primaryLight,
-                    borderRadius: radii.sm,
-                  },
-                ]}
-              >
-                {item.icon}
-              </View>
-              <View style={styles.shortcutText}>
-                <Text variant="label">{item.label}</Text>
-                <Text variant="caption">{item.subtitle}</Text>
-              </View>
-              <ChevronRight size={18} color={colors.textMuted} />
-            </Pressable>
-          ))}
-        </View>
-      </Card>
-
-      {/* Roadmap Preview */}
-      <Card variant="secondary">
-        <View style={[styles.rowCenter, { marginBottom: spacing.xs }]}>
-          <Badge label="Em breve" variant="neutral" />
-        </View>
-        <Text variant="bodyMuted">
-          Feed unificado, câmera nativa e fila offline chegam na Fase 3.
+        <Text variant="caption" color={colors.dangerText} style={styles.centeredText}>
+          Verifique sua conexão e tente novamente.
         </Text>
+        <Button
+          testID="feed-retry-button"
+          title="Tentar novamente"
+          variant="primary"
+          size="sm"
+          onPress={() => {
+            void handleRefresh();
+          }}
+        />
       </Card>
-    </ScreenContainer>
+    </View>
+  ) : (
+    <View style={{ paddingHorizontal: spacing.lg }}>
+      <Card variant="secondary" style={[styles.emptyCard, { gap: spacing.sm }]}>
+        <Text variant="h3" style={styles.centeredText}>
+          Nenhuma atividade por aqui ainda
+        </Text>
+        <Text variant="bodyMuted" style={styles.centeredText}>
+          Publique o primeiro check-in de estudo para inaugurar este feed!
+        </Text>
+        <Button
+          testID="empty-feed-compose-button"
+          title="Criar check-in"
+          variant="primary"
+          size="sm"
+          onPress={() => handleOpenComposer()}
+        />
+      </Card>
+    </View>
+  );
+
+  const listFooter =
+    feed.items.length > 0 ? (
+      <View style={[styles.footerBox, { paddingHorizontal: spacing.lg }]}>
+        {feed.isFetchingNextPage ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : feed.hasMore ? (
+          <Button
+            testID="load-more-feed-button"
+            title="Carregar mais atividades"
+            variant="secondary"
+            size="sm"
+            onPress={handleLoadMore}
+          />
+        ) : (
+          <Text variant="caption" style={styles.centeredText}>
+            Você chegou ao fim do feed.
+          </Text>
+        )}
+      </View>
+    ) : null;
+
+  return (
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.safeArea, { backgroundColor: colors.bgMain }]}
+    >
+      <FlatList
+        testID="feed-list"
+        data={feed.items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        ListFooterComponent={listFooter}
+        contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing['3xl'] + 48 }}
+        onEndReachedThreshold={0.4}
+        onEndReached={handleLoadMore}
+        refreshControl={
+          <RefreshControl
+            refreshing={feed.isRefreshing}
+            onRefresh={() => {
+              void handleRefresh();
+            }}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      />
+
+      {/* Quick Floating Action Button */}
+      <Pressable
+        testID="feed-fab-compose"
+        accessibilityRole="button"
+        accessibilityLabel="Criar novo check-in"
+        onPress={() => handleOpenComposer()}
+        style={({ pressed }) => [
+          styles.fab,
+          {
+            backgroundColor: colors.primarySolid,
+            borderRadius: radii.pill,
+            opacity: pressed ? 0.9 : 1,
+            transform: [{ scale: pressed ? 0.94 : 1 }],
+          },
+        ]}
+      >
+        <Plus size={24} color="#ffffff" />
+      </Pressable>
+
+      {/* Post Composer Modal */}
+      <PostComposerModal
+        visible={composerVisible}
+        communities={feed.communities}
+        initialCommunityId={activeCommunity?.id ?? null}
+        initialImageUri={composerImageUri}
+        initialImageFilename={composerImageFilename}
+        onClose={() => {
+          setComposerVisible(false);
+          setComposerImageUri(null);
+          setComposerImageFilename(null);
+        }}
+        onPublished={handlePublished}
+        onQueuedOffline={() => {
+          setComposerVisible(false);
+          setComposerImageUri(null);
+          setComposerImageFilename(null);
+        }}
+      />
+
+      {/* Quick Native Camera Modal */}
+      <NativeCameraModal
+        visible={quickCameraVisible}
+        onClose={() => setQuickCameraVisible(false)}
+        onPhotoSelected={handleQuickCameraPhoto}
+      />
+
+      {/* Fullscreen Image Lightbox */}
+      <ImageLightboxModal
+        visible={lightbox.visible}
+        imageUrls={lightbox.urls}
+        initialIndex={lightbox.index}
+        onClose={() => setLightbox((prev) => ({ ...prev, visible: false }))}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
+  headerContainer: {
+    marginBottom: 16,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -219,45 +646,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  premiumHeader: {
+  metricsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
   },
-  rowCenter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  streakPill: {
+  metricPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-  },
-  metricsGrid: {
-    flexDirection: 'row',
-  },
-  metricTile: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  shortcutRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingVertical: 6,
     borderWidth: 1,
-    gap: 12,
   },
-  shortcutIcon: {
-    width: 36,
-    height: 36,
+  metricValue: {
+    fontWeight: '600',
+  },
+  newPostsBanner: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    alignSelf: 'center',
   },
-  shortcutText: {
-    flex: 1,
-    gap: 2,
+  stateBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  errorCard: {
+    alignItems: 'center',
+  },
+  emptyCard: {
+    alignItems: 'center',
+    paddingVertical: 24,
+  },
+  centeredText: {
+    textAlign: 'center',
+  },
+  footerBox: {
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 20,
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#5b21b6',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
   },
 });

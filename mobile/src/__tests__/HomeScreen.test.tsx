@@ -1,16 +1,38 @@
 import React from 'react';
 import { Text as RNText } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { User } from '@studywithus/shared/types';
 import { formatPoints, formatStreak, formatXp } from '@studywithus/shared/utils';
 
 import { AuthContext, type AuthContextValue } from '@/context/AuthContext';
+import { getFeedPage, getMyCommunities } from '@/services/feedService';
 import { ThemeProvider, useTheme, type ThemeMode } from '@/theme';
 
 import HomeScreen from '../../app/(tabs)/index';
 
+jest.mock('@/services/feedService', () => ({
+  getFeedPage: jest.fn(),
+  getMyCommunities: jest.fn(),
+}));
+
+jest.mock('@/services/realtimeService', () => ({
+  realtimeService: {
+    subscribe: jest.fn(() => jest.fn()),
+    connect: jest.fn(),
+    disconnect: jest.fn(),
+    getState: jest.fn(() => 'connected'),
+  },
+}));
+
+jest.mock('@/hooks/useRealtimeSync', () => ({
+  useRealtimeSync: jest.fn(),
+}));
+
+const mockedGetFeedPage = jest.mocked(getFeedPage);
+const mockedGetMyCommunities = jest.mocked(getMyCommunities);
 const mockedUseRouter = jest.mocked(useRouter);
 
 const AUTHENTICATED_USER: User = {
@@ -53,15 +75,24 @@ function ThemeModeProbe() {
 }
 
 function renderHome(initialMode: ThemeMode = 'light', user: User | null = AUTHENTICATED_USER) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
+
   return render(
-    <SafeAreaProvider>
-      <ThemeProvider initialMode={initialMode}>
-        <AuthContext.Provider value={createAuthValue(user)}>
-          <ThemeModeProbe />
-          <HomeScreen />
-        </AuthContext.Provider>
-      </ThemeProvider>
-    </SafeAreaProvider>,
+    <QueryClientProvider client={queryClient}>
+      <SafeAreaProvider>
+        <ThemeProvider initialMode={initialMode}>
+          <AuthContext.Provider value={createAuthValue(user)}>
+            <ThemeModeProbe />
+            <HomeScreen />
+          </AuthContext.Provider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -77,10 +108,28 @@ describe('HomeScreen', () => {
       canGoBack: jest.fn(() => true),
       setParams: jest.fn(),
     } as unknown as ReturnType<typeof useRouter>);
+    mockedGetFeedPage.mockResolvedValue({
+      content: [],
+      nextCursor: null,
+      hasMore: false,
+    });
+    mockedGetMyCommunities.mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 50,
+      totalElements: 0,
+      totalPages: 0,
+      hasNext: false,
+    });
   });
 
-  it('renders greeting with authenticated user name and formatted metrics from @studywithus/shared', () => {
+  it('renders greeting with authenticated user name and formatted metrics from @studywithus/shared', async () => {
     const { getByText } = renderHome('light');
+
+    await waitFor(() => {
+      expect(getByText('Nenhuma atividade por aqui ainda')).toBeTruthy();
+      expect(mockedGetMyCommunities).toHaveBeenCalled();
+    });
 
     expect(getByText('StudyWithUs')).toBeTruthy();
     expect(getByText('Olá, Ana Silva')).toBeTruthy();
@@ -90,8 +139,13 @@ describe('HomeScreen', () => {
     expect(getByText(formatXp(320))).toBeTruthy();
   });
 
-  it('toggles theme between light and dark when theme-toggle-button is pressed', () => {
-    const { getByTestId } = renderHome('light');
+  it('toggles theme between light and dark when theme-toggle-button is pressed', async () => {
+    const { getByTestId, getByText } = renderHome('light');
+
+    await waitFor(() => {
+      expect(getByText('Nenhuma atividade por aqui ainda')).toBeTruthy();
+      expect(mockedGetMyCommunities).toHaveBeenCalled();
+    });
 
     expect(getByTestId('theme-probe').props.children).toBe('Tema: light');
 
@@ -100,23 +154,5 @@ describe('HomeScreen', () => {
 
     fireEvent.press(getByTestId('theme-toggle-button'));
     expect(getByTestId('theme-probe').props.children).toBe('Tema: light');
-  });
-
-  it('navigates via quick navigation shortcuts', () => {
-    const { getByTestId } = renderHome('light');
-
-    fireEvent.press(getByTestId('home-shortcut-communities'));
-    expect(mockPush).toHaveBeenCalledWith('/(tabs)/communities');
-
-    fireEvent.press(getByTestId('home-shortcut-profile'));
-    expect(mockPush).toHaveBeenCalledWith('/(tabs)/profile');
-
-    fireEvent.press(getByTestId('home-shortcut-two-factor'));
-    expect(mockPush).toHaveBeenCalledWith('/security/two-factor');
-
-    fireEvent.press(getByTestId('home-shortcut-settings'));
-    expect(mockPush).toHaveBeenCalledWith('/(tabs)/settings');
-
-    expect(mockPush).toHaveBeenCalledTimes(4);
   });
 });

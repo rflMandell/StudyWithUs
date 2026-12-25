@@ -6,6 +6,7 @@ import type { Checkin, Community, User } from '@studywithus/shared/types';
 import { formatPoints, formatStreak, formatXp } from '@studywithus/shared/utils';
 
 import { AuthContext, type AuthContextValue } from '@/context/AuthContext';
+import { getComments } from '@/services/commentService';
 import {
   getCommunityById,
   getPostById,
@@ -18,6 +19,16 @@ import { ThemeProvider } from '@/theme';
 import CommunityDetailScreen from '../../app/communities/[id]';
 import PostDetailScreen from '../../app/posts/[postId]';
 import UserProfileScreen from '../../app/u/[username]';
+
+jest.mock('@/services/commentService', () => {
+  const actual = jest.requireActual<typeof import('@/services/commentService')>(
+    '@/services/commentService',
+  );
+  return {
+    ...actual,
+    getComments: jest.fn(),
+  };
+});
 
 jest.mock('@/services/resourceService', () => {
   const actual = jest.requireActual<typeof import('@/services/resourceService')>(
@@ -32,6 +43,7 @@ jest.mock('@/services/resourceService', () => {
   };
 });
 
+const mockedGetComments = jest.mocked(getComments);
 const mockedGetPostById = jest.mocked(getPostById);
 const mockedGetUserByUsernameOrId = jest.mocked(getUserByUsernameOrId);
 const mockedGetCommunityById = jest.mocked(getCommunityById);
@@ -132,6 +144,14 @@ describe('DeepLinkScreens', () => {
       canGoBack: mockCanGoBack,
       setParams: jest.fn(),
     } as unknown as ReturnType<typeof useRouter>);
+    mockedGetComments.mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 50,
+      totalElements: 4,
+      totalPages: 1,
+      hasNext: false,
+    });
   });
 
   describe('PostDetailScreen (/posts/[postId])', () => {

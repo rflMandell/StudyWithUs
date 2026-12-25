@@ -20,11 +20,18 @@
         "applinks:www.studywithus.app"
       ],
       "infoPlist": {
-        "NSFaceIDUsageDescription": "Usamos o Face ID para proteger e desbloquear sua conta no StudyWithUs."
+        "NSFaceIDUsageDescription": "Usamos o Face ID para proteger e desbloquear sua conta no StudyWithUs.",
+        "NSCameraUsageDescription": "Permitir que o StudyWithUs acesse sua câmera para registrar check-ins de estudo.",
+        "NSPhotoLibraryUsageDescription": "Permitir que o StudyWithUs acesse sua galeria para anexar fotos nos check-ins.",
+        "CADisableMinimumFrameDurationOnPhone": true
       }
     },
     "android": {
       "package": "com.studywithus.app",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#7c3aed"
       },
@@ -88,7 +95,20 @@
         }
       ],
       "expo-apple-authentication",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permitir que o StudyWithUs acesse sua câmera para registrar check-ins de estudo."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir que o StudyWithUs acesse sua galeria para anexar fotos nos check-ins."
+        }
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true

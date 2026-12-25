@@ -1,15 +1,20 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { type Href, Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BiometricLockScreen } from '@/components/BiometricLockScreen';
 import { Text } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { BiometricProvider, useBiometric } from '@/context/BiometricContext';
+import { OfflineSyncProvider } from '@/context/OfflineSyncContext';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
+import { setupQueryNetworkManagers } from '@/services/networkService';
+import { createAppQueryClient, queryPersister } from '@/storage/localStorage';
 import { ThemeProvider, useAppFonts, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -139,6 +144,12 @@ function AppShell() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useAppFonts();
+  const [queryClient] = useState(() => createAppQueryClient());
+
+  useEffect(() => {
+    const cleanup = setupQueryNetworkManagers();
+    return cleanup;
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
@@ -151,13 +162,22 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <AuthProvider>
-          <AppShell />
-        </AuthProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <PersistQueryClientProvider
+            client={queryClient}
+            persistOptions={{ persister: queryPersister }}
+          >
+            <AuthProvider>
+              <OfflineSyncProvider>
+                <AppShell />
+              </OfflineSyncProvider>
+            </AuthProvider>
+          </PersistQueryClientProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

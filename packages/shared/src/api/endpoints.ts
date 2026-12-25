@@ -101,4 +101,7 @@ export const API_ENDPOINTS = {
     SUMMARY: '/users/me/points',
     HISTORY: '/users/me/points/history',
   },
+  REALTIME: {
+    STREAM: '/realtime/stream',
+  },
 } as const;

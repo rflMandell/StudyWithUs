@@ -245,6 +245,330 @@ jest.mock('expo-router', () => {
   };
 });
 
+// Phase 3 mocks: SQLite, NetInfo, Camera, ImagePicker, ImageManipulator, FileSystem, Haptics, GestureHandler, Reanimated
+const mockSqliteMemory = new Map<string, string>();
+
+jest.mock('expo-sqlite', () => ({
+  openDatabaseSync: jest.fn(() => ({
+    execSync: jest.fn((sql: string) => {
+      if (/delete\s+from\s+kv_store/i.test(sql) || /drop\s+table/i.test(sql)) {
+        mockSqliteMemory.clear();
+      }
+    }),
+    runSync: jest.fn((sql: string, ...params: unknown[]) => {
+      const normalized = sql.toLowerCase();
+      if (normalized.includes('insert') || normalized.includes('replace')) {
+        const key = String(params[0] ?? '');
+        const value = String(params[1] ?? '');
+        mockSqliteMemory.set(key, value);
+      } else if (normalized.includes('delete from kv_store where key')) {
+        mockSqliteMemory.delete(String(params[0] ?? ''));
+      } else if (normalized.includes('delete from kv_store')) {
+        mockSqliteMemory.clear();
+      }
+      return { changes: 1, lastInsertRowId: 1 };
+    }),
+    getFirstSync: jest.fn((sql: string, ...params: unknown[]) => {
+      if (sql.toLowerCase().includes('from kv_store where key')) {
+        const key = String(params[0] ?? '');
+        if (!mockSqliteMemory.has(key)) {
+          return null;
+        }
+        return { key, value: mockSqliteMemory.get(key) ?? '' };
+      }
+      return null;
+    }),
+    getAllSync: jest.fn((sql: string) => {
+      if (sql.toLowerCase().includes('from kv_store')) {
+        return Array.from(mockSqliteMemory.entries()).map(([key, value]) => ({
+          key,
+          value,
+        }));
+      }
+      return [];
+    }),
+    closeSync: jest.fn(),
+  })),
+  __resetMockSqlite: () => {
+    mockSqliteMemory.clear();
+  },
+  __getMockSqlite: () => mockSqliteMemory,
+}));
+
+type MockNetInfoState = {
+  isConnected: boolean | null;
+  isInternetReachable: boolean | null;
+  type: string;
+};
+
+let mockNetInfoState: MockNetInfoState = {
+  isConnected: true,
+  isInternetReachable: true,
+  type: 'wifi',
+};
+const mockNetInfoListeners = new Set<(state: MockNetInfoState) => void>();
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    fetch: jest.fn(async () => ({ ...mockNetInfoState })),
+    addEventListener: jest.fn((listener: (state: MockNetInfoState) => void) => {
+      mockNetInfoListeners.add(listener);
+      return () => {
+        mockNetInfoListeners.delete(listener);
+      };
+    }),
+    __setMockNetInfoState: (partial: Partial<MockNetInfoState>) => {
+      mockNetInfoState = { ...mockNetInfoState, ...partial };
+      mockNetInfoListeners.forEach((listener) => listener({ ...mockNetInfoState }));
+    },
+    __getMockNetInfoState: () => ({ ...mockNetInfoState }),
+  },
+  fetch: jest.fn(async () => ({ ...mockNetInfoState })),
+  addEventListener: jest.fn((listener: (state: MockNetInfoState) => void) => {
+    mockNetInfoListeners.add(listener);
+    return () => {
+      mockNetInfoListeners.delete(listener);
+    };
+  }),
+  __setMockNetInfoState: (partial: Partial<MockNetInfoState>) => {
+    mockNetInfoState = { ...mockNetInfoState, ...partial };
+    mockNetInfoListeners.forEach((listener) => listener({ ...mockNetInfoState }));
+  },
+  __getMockNetInfoState: () => ({ ...mockNetInfoState }),
+}));
+
+jest.mock('expo-camera', () => {
+  const ReactActual = require('react') as typeof import('react');
+  const { View: RNView } = require('react-native') as typeof import('react-native');
+
+  const CameraView = ReactActual.forwardRef(
+    (
+      { children, style, testID, ...rest }: ViewProps & { facing?: string; flash?: string },
+      ref: React.ForwardedRef<{ takePictureAsync: jest.Mock }>,
+    ) => {
+      ReactActual.useImperativeHandle(ref, () => ({
+        takePictureAsync: jest.fn(async () => ({
+          uri: 'file:///mock-cache/camera-photo.jpg',
+          width: 1920,
+          height: 1080,
+        })),
+      }));
+      return ReactActual.createElement(
+        RNView,
+        { style, testID: testID ?? 'mock-camera-view', ...rest },
+        children,
+      );
+    },
+  );
+  CameraView.displayName = 'CameraView';
+
+  return {
+    CameraView,
+    useCameraPermissions: jest.fn(() => [
+      { granted: true, canAskAgain: true, status: 'granted', expires: 'never' },
+      jest.fn(async () => ({ granted: true, canAskAgain: true, status: 'granted', expires: 'never' })),
+    ]),
+  };
+});
+
+jest.mock('expo-image-picker', () => ({
+  MediaTypeOptions: {
+    All: 'All',
+    Videos: 'Videos',
+    Images: 'Images',
+  },
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({
+    granted: true,
+    status: 'granted',
+    canAskAgain: true,
+    expires: 'never',
+  })),
+  launchImageLibraryAsync: jest.fn(async () => ({
+    canceled: false,
+    assets: [
+      {
+        uri: 'file:///mock-cache/gallery-photo.jpg',
+        width: 1600,
+        height: 1200,
+        fileName: 'gallery-photo.jpg',
+        mimeType: 'image/jpeg',
+        fileSize: 512000,
+      },
+    ],
+  })),
+}));
+
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: {
+    JPEG: 'jpeg',
+    PNG: 'png',
+    WEBP: 'webp',
+  },
+  manipulateAsync: jest.fn(async (uri: string, _actions?: unknown[], options?: { format?: string }) => {
+    const ext = options?.format === 'jpeg' ? 'jpg' : options?.format === 'png' ? 'png' : 'webp';
+    const nextUri = uri.replace(/\.[^/.]+$/, '') + `-optimized.${ext}`;
+    return {
+      uri: nextUri,
+      width: 1280,
+      height: 720,
+    };
+  }),
+}));
+
+const mockFileSystemMemory = new Map<string, { size: number; isDirectory?: boolean }>();
+
+jest.mock('expo-file-system', () => ({
+  documentDirectory: 'file:///mock-docs/',
+  cacheDirectory: 'file:///mock-cache/',
+  FileSystemUploadType: {
+    BINARY_CONTENT: 0,
+    MULTIPART: 1,
+  },
+  getInfoAsync: jest.fn(async (uri: string) => {
+    const entry = mockFileSystemMemory.get(uri);
+    if (!entry) {
+      return { exists: false, uri, isDirectory: false };
+    }
+    return {
+      exists: true,
+      uri,
+      size: entry.size,
+      isDirectory: Boolean(entry.isDirectory),
+    };
+  }),
+  makeDirectoryAsync: jest.fn(async (uri: string) => {
+    mockFileSystemMemory.set(uri, { size: 0, isDirectory: true });
+  }),
+  copyAsync: jest.fn(async ({ from, to }: { from: string; to: string }) => {
+    const source = mockFileSystemMemory.get(from);
+    mockFileSystemMemory.set(to, { size: source?.size ?? 1024, isDirectory: false });
+  }),
+  deleteAsync: jest.fn(async (uri: string) => {
+    mockFileSystemMemory.delete(uri);
+  }),
+  uploadAsync: jest.fn(async () => ({
+    status: 200,
+    body: '',
+    headers: {},
+    mimeType: 'image/webp',
+  })),
+  __resetMockFileSystem: () => {
+    mockFileSystemMemory.clear();
+  },
+  __setMockFile: (uri: string, size = 1024, isDirectory = false) => {
+    mockFileSystemMemory.set(uri, { size, isDirectory });
+  },
+  __getMockFileSystem: () => mockFileSystemMemory,
+}));
+
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: {
+    Light: 'light',
+    Medium: 'medium',
+    Heavy: 'heavy',
+    Rigid: 'rigid',
+    Soft: 'soft',
+  },
+  NotificationFeedbackType: {
+    Success: 'success',
+    Warning: 'warning',
+    Error: 'error',
+  },
+  impactAsync: jest.fn(async () => undefined),
+  selectionAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+}));
+
+jest.mock('react-native-gesture-handler', () => {
+  const ReactActual = require('react') as typeof import('react');
+  const { View: RNView } = require('react-native') as typeof import('react-native');
+
+  const createMockGesture = () => {
+    const gesture: Record<string, unknown> = {};
+    const chain = () => gesture;
+    gesture.onStart = chain;
+    gesture.onUpdate = chain;
+    gesture.onEnd = chain;
+    gesture.onFinalize = chain;
+    gesture.onBegin = chain;
+    gesture.numberOfTaps = chain;
+    gesture.minDistance = chain;
+    gesture.maxPointers = chain;
+    gesture.enabled = chain;
+    gesture.activeOffsetX = chain;
+    gesture.activeOffsetY = chain;
+    gesture.failOffsetX = chain;
+    gesture.failOffsetY = chain;
+    return gesture;
+  };
+
+  return {
+    GestureHandlerRootView: ({ children, style, ...rest }: ViewProps) =>
+      ReactActual.createElement(RNView, { style, ...rest }, children),
+    GestureDetector: ({ children }: { children: ReactNode }) =>
+      ReactActual.createElement(ReactActual.Fragment, null, children),
+    Gesture: {
+      Pinch: createMockGesture,
+      Pan: createMockGesture,
+      Tap: createMockGesture,
+      Simultaneous: createMockGesture,
+      Race: createMockGesture,
+      Exclusive: createMockGesture,
+    },
+  };
+});
+
+jest.mock('react-native-reanimated', () => {
+  const ReactActual = require('react') as typeof import('react');
+  const { Image: RNImage, View: RNView } = require('react-native') as typeof import('react-native');
+
+  const Animated = {
+    View: ReactActual.forwardRef<React.ElementRef<typeof RNView>, ViewProps>((props, ref) =>
+      ReactActual.createElement(RNView, { ...props, ref }),
+    ),
+    Image: ReactActual.forwardRef<React.ElementRef<typeof RNImage>, Record<string, unknown>>(
+      (props, ref) =>
+        ReactActual.createElement(RNImage, Object.assign({}, props, { ref }) as never),
+    ),
+    createAnimatedComponent: <T,>(Component: T) => Component,
+  };
+
+  return {
+    __esModule: true,
+    default: Animated,
+    View: Animated.View,
+    Image: Animated.Image,
+    useSharedValue: <T,>(initialValue: T) =>
+      ReactActual.useRef<{ value: T }>({ value: initialValue }).current,
+    useAnimatedStyle: (updater: () => Record<string, unknown>) => updater(),
+    withSpring: <T,>(toValue: T) => toValue,
+    withTiming: <T,>(toValue: T) => toValue,
+    runOnJS: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+    useReducedMotion: jest.fn(() => false),
+    ReduceMotion: {
+      System: 'system',
+      Always: 'always',
+      Never: 'never',
+    },
+    Easing: {
+      bezier: () => (value: number) => value,
+      ease: (value: number) => value,
+      linear: (value: number) => value,
+      inOut: (fn: (value: number) => number) => fn,
+      out: (fn: (value: number) => number) => fn,
+    },
+  };
+});
+
 beforeEach(() => {
   mockSecureStoreMemory.clear();
+  mockSqliteMemory.clear();
+  mockFileSystemMemory.clear();
+  mockNetInfoState = {
+    isConnected: true,
+    isInternetReachable: true,
+    type: 'wifi',
+  };
+  mockNetInfoListeners.clear();
 });

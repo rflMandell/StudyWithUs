@@ -29,4 +29,7 @@ export interface CreateCheckinData {
   caption?: string;
   mediaKeys?: string[];
   countsAsCheckin?: boolean;
+  subject?: string | null;
+  durationMinutes?: number | null;
+  tags?: string[];
 }

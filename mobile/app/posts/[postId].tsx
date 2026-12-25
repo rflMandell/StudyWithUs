@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, View } from 'react-native';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,13 +11,18 @@ import {
   Clock,
   Heart,
   MessageCircle,
+  Trash2,
   Users,
 } from 'lucide-react-native';
 import type { Checkin } from '@studywithus/shared/types';
 import { formatRelativeTime } from '@studywithus/shared/utils';
 
+import { CommentSection, ImageLightboxModal } from '@/components/social';
 import { Badge, Button, Card, ScreenContainer, Text } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
+import { useOfflineSync } from '@/context/OfflineSyncContext';
 import { extractApiError } from '@/services/authService';
+import { deleteCheckin, toggleCheckinLike } from '@/services/checkinService';
 import { getPostById, ResourceNotFoundError } from '@/services/resourceService';
 import { useTheme } from '@/theme';
 
@@ -73,6 +80,9 @@ function resolvePostError(error: unknown): ErrorState {
 
 export default function PostDetailScreen() {
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
+  const { user, refreshUser } = useAuth();
+  const offlineSync = useOfflineSync();
   const { postId, commentId } = useLocalSearchParams<{
     postId?: string;
     commentId?: string;
@@ -83,6 +93,13 @@ export default function PostDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ErrorState | null>(null);
   const [retryToken, setRetryToken] = useState(0);
+  const [isTogglingLike, setIsTogglingLike] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [commentsCount, setCommentsCount] = useState(0);
+  const [lightbox, setLightbox] = useState<{ visible: boolean; index: number }>({
+    visible: false,
+    index: 0,
+  });
 
   const trimmedPostId = (postId ?? '').trim();
   const trimmedCommentId = (commentId ?? '').trim();
@@ -124,6 +141,7 @@ export default function PostDetailScreen() {
         const data = await getPostById(trimmedPostId);
         if (!cancelled) {
           setPost(data);
+          setCommentsCount(data.commentsCount ?? 0);
         }
       } catch (err) {
         if (!cancelled) {
@@ -144,6 +162,113 @@ export default function PostDetailScreen() {
     };
   }, [trimmedPostId, retryToken]);
 
+  const handleToggleLike = useCallback(async () => {
+    if (!post || isTogglingLike) {
+      return;
+    }
+
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+
+    const prevLiked = Boolean(post.likedByCurrentUser);
+    const prevCount = post.likesCount ?? 0;
+    const nextLiked = !prevLiked;
+    const nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+
+    setPost((current) =>
+      current
+        ? {
+            ...current,
+            likedByCurrentUser: nextLiked,
+            likesCount: nextCount,
+          }
+        : current,
+    );
+
+    if (!offlineSync.isOnline) {
+      offlineSync.enqueuePostLike({
+        checkinId: post.id,
+        desiredLiked: nextLiked,
+      });
+      return;
+    }
+
+    setIsTogglingLike(true);
+    try {
+      const result = await toggleCheckinLike(post.id);
+      setPost((current) =>
+        current
+          ? {
+              ...current,
+              likedByCurrentUser: result.liked,
+              likesCount: result.likesCount,
+            }
+          : current,
+      );
+      if (queryClient) {
+        void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      }
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (!status) {
+        offlineSync.enqueuePostLike({
+          checkinId: post.id,
+          desiredLiked: nextLiked,
+        });
+        return;
+      }
+      setPost((current) =>
+        current
+          ? {
+              ...current,
+              likedByCurrentUser: prevLiked,
+              likesCount: prevCount,
+            }
+          : current,
+      );
+    } finally {
+      setIsTogglingLike(false);
+    }
+  }, [isTogglingLike, offlineSync, post, queryClient]);
+
+  const performDeletePost = useCallback(async () => {
+    if (!post || isDeleting) {
+      return;
+    }
+    setIsDeleting(true);
+    try {
+      await deleteCheckin(post.id);
+      if (queryClient) {
+        void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      }
+      await refreshUser();
+      handleBack();
+    } catch (err) {
+      const extracted = extractApiError(err, 'Não foi possível excluir a publicação.');
+      Alert.alert('Erro ao excluir', extracted.message);
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [handleBack, isDeleting, post, queryClient, refreshUser]);
+
+  const handleConfirmDelete = useCallback(() => {
+    Alert.alert(
+      'Excluir publicação',
+      'Tem certeza que deseja excluir esta publicação? Essa ação não pode ser desfeita.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: () => {
+            void performDeletePost();
+          },
+        },
+      ],
+    );
+  }, [performDeletePost]);
+
+  const isAuthor = Boolean(post && user?.id && post.userId === user.id);
+
   const header = (
     <View style={[styles.header, { gap: spacing.md }]}>
       <Button
@@ -157,7 +282,29 @@ export default function PostDetailScreen() {
       <Text variant="h3" style={styles.headerTitle} numberOfLines={1}>
         Publicação
       </Text>
-      <View style={styles.headerSpacer} />
+      {isAuthor ? (
+        <Pressable
+          testID="delete-post-button"
+          accessibilityRole="button"
+          accessibilityLabel="Excluir publicação"
+          disabled={isDeleting}
+          onPress={handleConfirmDelete}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.deleteIconButton,
+            {
+              backgroundColor: colors.dangerLight,
+              borderColor: colors.dangerBorder,
+              borderRadius: radii.pill,
+              opacity: pressed || isDeleting ? 0.65 : 1,
+            },
+          ]}
+        >
+          <Trash2 size={16} color={colors.danger} />
+        </Pressable>
+      ) : (
+        <View style={styles.headerSpacer} />
+      )}
     </View>
   );
 
@@ -227,7 +374,6 @@ export default function PostDetailScreen() {
   const authorUsername = post.authorUsername?.trim() || null;
   const relativeTime = formatRelativeTime(post.createdAt);
   const likesCount = post.likesCount ?? 0;
-  const commentsCount = post.commentsCount ?? 0;
   const mediaUrls = (post.mediaUrls ?? []).filter((url) => url.trim().length > 0);
 
   const openAuthorProfile = () => {
@@ -373,29 +519,37 @@ export default function PostDetailScreen() {
           <Text variant="bodyMuted">Sem legenda nesta publicação.</Text>
         )}
 
-        {/* Media Attachments */}
+        {/* Media Attachments (tap to open Lightbox) */}
         {mediaUrls.length > 0 ? (
           <View style={{ gap: spacing.sm }}>
             {mediaUrls.map((url, index) => (
-              <Image
+              <Pressable
                 key={`${url}-${index}`}
-                source={{ uri: url }}
-                style={[
-                  styles.mediaImage,
-                  {
-                    borderRadius: radii.md,
-                    backgroundColor: colors.bgSecondary,
-                    borderColor: colors.border,
-                  },
-                ]}
-                resizeMode="cover"
-                accessibilityLabel={`Anexo ${index + 1} da publicação`}
-              />
+                testID={`post-media-${index}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Ampliar anexo ${index + 1} da publicação`}
+                onPress={() => setLightbox({ visible: true, index })}
+                style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
+              >
+                <Image
+                  source={{ uri: url }}
+                  style={[
+                    styles.mediaImage,
+                    {
+                      borderRadius: radii.md,
+                      backgroundColor: colors.bgSecondary,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  resizeMode="cover"
+                  accessibilityLabel={`Anexo ${index + 1} da publicação`}
+                />
+              </Pressable>
             ))}
           </View>
         ) : null}
 
-        {/* Stats Footer */}
+        {/* Interactive Stats Footer */}
         <View
           style={[
             styles.statsFooter,
@@ -406,7 +560,17 @@ export default function PostDetailScreen() {
             },
           ]}
         >
-          <View style={styles.statItem}>
+          <Pressable
+            testID="post-like-button"
+            accessibilityRole="button"
+            accessibilityLabel={post.likedByCurrentUser ? 'Descurtir publicação' : 'Curtir publicação'}
+            accessibilityState={{ selected: Boolean(post.likedByCurrentUser) }}
+            onPress={() => {
+              void handleToggleLike();
+            }}
+            hitSlop={8}
+            style={({ pressed }) => [styles.statItem, { opacity: pressed ? 0.7 : 1 }]}
+          >
             <Heart
               size={18}
               color={post.likedByCurrentUser ? colors.danger : colors.textMuted}
@@ -415,7 +579,7 @@ export default function PostDetailScreen() {
             <Text variant="label" color={post.likedByCurrentUser ? colors.danger : colors.textMuted}>
               {likesCount} {likesCount === 1 ? 'curtida' : 'curtidas'}
             </Text>
-          </View>
+          </Pressable>
 
           <View style={styles.statItem}>
             <MessageCircle size={18} color={colors.textMuted} />
@@ -425,6 +589,22 @@ export default function PostDetailScreen() {
           </View>
         </View>
       </Card>
+
+      {/* Threaded Comments Section */}
+      <CommentSection
+        checkinId={post.id}
+        initialCount={commentsCount}
+        focusedCommentId={trimmedCommentId || null}
+        onCountChange={setCommentsCount}
+      />
+
+      {/* Fullscreen Image Lightbox */}
+      <ImageLightboxModal
+        visible={lightbox.visible}
+        imageUrls={mediaUrls}
+        initialIndex={lightbox.index}
+        onClose={() => setLightbox((prev) => ({ ...prev, visible: false }))}
+      />
     </ScreenContainer>
   );
 }
@@ -441,6 +621,13 @@ const styles = StyleSheet.create({
   },
   headerSpacer: {
     width: 72,
+  },
+  deleteIconButton: {
+    width: 36,
+    height: 36,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   centerState: {
     flex: 1,
