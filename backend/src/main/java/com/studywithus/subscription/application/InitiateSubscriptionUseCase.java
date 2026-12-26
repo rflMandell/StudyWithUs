@@ -56,6 +56,13 @@ public class InitiateSubscriptionUseCase implements UseCase<InitiateSubscription
                     existing.setExternalId(session.sessionId());
                     if (existing.getStatus() == SubscriptionStatus.PENDING) {
                         existing.setPlan(targetPlan);
+                    } else if (existing.getStatus() == SubscriptionStatus.EXPIRED
+                            || existing.getStatus() == SubscriptionStatus.CANCELED) {
+                        existing.setProvider(SubscriptionProvider.STRIPE);
+                        existing.setStatus(SubscriptionStatus.PENDING);
+                        existing.setPlan(targetPlan);
+                        existing.setWillRenew(true);
+                        existing.setGracePeriodExpiresAt(null);
                     }
                     return existing;
                 })

@@ -15,6 +15,7 @@ import type {
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react-native';
 
 import {
+  AdvancedAnalyticsCard,
   StudyHeatmapChart,
   StudySummaryGrid,
   SubjectDistributionChart,
@@ -280,6 +281,13 @@ export default function AnalyticsScreen() {
           <SubjectDistributionChart
             subjects={subjects}
             isLoading={isInitialLoading && subjects.length === 0}
+          />
+
+          <AdvancedAnalyticsCard
+            summary={summary}
+            heatmapDays={heatmapDays}
+            subjects={subjects}
+            selectedDays={selectedDays}
           />
         </View>
       )}

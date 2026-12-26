@@ -5,6 +5,7 @@ import com.studywithus.subscription.application.CancelSubscriptionUseCase;
 import com.studywithus.subscription.application.GetSubscriptionUseCase;
 import com.studywithus.subscription.application.InitiateSubscriptionCommand;
 import com.studywithus.subscription.application.InitiateSubscriptionUseCase;
+import com.studywithus.subscription.application.SyncRevenueCatSubscriptionUseCase;
 import com.studywithus.subscription.domain.SubscriptionPlan;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class SubscriptionController {
     private final GetSubscriptionUseCase getSubscriptionUseCase;
     private final InitiateSubscriptionUseCase initiateSubscriptionUseCase;
     private final CancelSubscriptionUseCase cancelSubscriptionUseCase;
+    private final SyncRevenueCatSubscriptionUseCase syncRevenueCatSubscriptionUseCase;
 
     @GetMapping
     public ResponseEntity<SubscriptionResponse> getSubscription(
@@ -54,6 +56,14 @@ public class SubscriptionController {
             @AuthenticationPrincipal SecurityUserPrincipal principal
     ) {
         var result = cancelSubscriptionUseCase.execute(principal.getId());
+        return ResponseEntity.ok(SubscriptionResponse.from(result));
+    }
+
+    @PostMapping("/sync")
+    public ResponseEntity<SubscriptionResponse> syncSubscription(
+            @AuthenticationPrincipal SecurityUserPrincipal principal
+    ) {
+        var result = syncRevenueCatSubscriptionUseCase.execute(principal.getId());
         return ResponseEntity.ok(SubscriptionResponse.from(result));
     }
 }

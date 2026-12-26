@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { Check, Lock, Palette, Sparkles, Tag } from 'lucide-react-native';
+import { Check, Crown, Lock, Palette, Sparkles, Tag } from 'lucide-react-native';
 import type { EquipCosmeticData, UserLevel } from '@studywithus/shared/types';
 import { formatXp, getAvatarBorderColor } from '@studywithus/shared/utils';
 
@@ -13,6 +13,8 @@ export interface LevelCosmeticsCardProps {
   userName?: string;
   avatarUrl?: string | null;
   isEquipping?: boolean;
+  isPremium?: boolean;
+  onOpenPaywall?: () => void;
   onEquip: (data: EquipCosmeticData) => void | Promise<void>;
 }
 
@@ -33,13 +35,15 @@ export function LevelCosmeticsCard({
   userName,
   avatarUrl,
   isEquipping = false,
+  isPremium = false,
+  onOpenPaywall,
   onEquip,
 }: LevelCosmeticsCardProps) {
   const { colors, radii, spacing, typography } = useTheme();
 
   const { titles, borders } = useMemo(
-    () => mergeCosmeticsCatalog(userLevel.level, userLevel.unlockedCosmetics),
-    [userLevel.level, userLevel.unlockedCosmetics]
+    () => mergeCosmeticsCatalog(userLevel.level, userLevel.unlockedCosmetics, isPremium),
+    [userLevel.level, userLevel.unlockedCosmetics, isPremium]
   );
 
   const selectedBorderCode = userLevel.activeAvatarBorder ?? 'BORDER_NONE';
@@ -171,16 +175,24 @@ export function LevelCosmeticsCard({
         <View style={{ gap: spacing.sm }}>
           {titles.map((item) => {
             const isActive = item.code === selectedTitleCode;
-            const disabled = !item.unlocked || isEquipping;
+            const isProLocked = Boolean(item.premiumOnly) && !isPremium;
+            const disabled = isEquipping || (!item.unlocked && !isProLocked);
 
             return (
               <Pressable
                 key={item.code}
                 disabled={disabled}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !item.unlocked, selected: isActive }}
+                accessibilityState={{
+                  disabled: !item.unlocked && !isProLocked,
+                  selected: isActive,
+                }}
                 testID={`cosmetic-title-${item.code}`}
                 onPress={() => {
+                  if (isProLocked) {
+                    onOpenPaywall?.();
+                    return;
+                  }
                   if (!item.unlocked || isActive) {
                     return;
                   }
@@ -192,30 +204,59 @@ export function LevelCosmeticsCard({
                     backgroundColor: isActive
                       ? colors.primaryLight
                       : colors.bgSecondary,
-                    borderColor: isActive ? colors.primary : colors.border,
+                    borderColor: isActive
+                      ? colors.primary
+                      : item.premiumOnly
+                        ? colors.borderStrong
+                        : colors.border,
                     borderRadius: radii.md,
                     padding: spacing.md,
-                    opacity: !item.unlocked ? 0.55 : pressed ? 0.85 : 1,
+                    opacity: isProLocked
+                      ? pressed
+                        ? 0.85
+                        : 0.9
+                      : !item.unlocked
+                        ? 0.55
+                        : pressed
+                          ? 0.85
+                          : 1,
                   },
                 ]}
               >
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text
-                    variant="label"
-                    color={isActive ? colors.primary : colors.textMain}
-                  >
-                    {item.displayName}
-                  </Text>
+                  <View style={styles.itemTitleRow}>
+                    <Text
+                      variant="label"
+                      color={isActive ? colors.primary : colors.textMain}
+                    >
+                      {item.displayName}
+                    </Text>
+                    {item.premiumOnly && !isProLocked ? (
+                      <Badge
+                        label="Pro"
+                        variant="primary"
+                        icon={<Crown size={10} color={colors.primary} />}
+                      />
+                    ) : null}
+                  </View>
                   <Text variant="caption">
-                    {item.unlocked
-                      ? isActive
-                        ? 'Equipado no seu perfil'
-                        : 'Toque para equipar'
-                      : `Desbloqueia no Nível ${item.unlockedAtLevel}`}
+                    {isProLocked
+                      ? 'Exclusivo StudyWithUs Pro — toque para desbloquear'
+                      : item.unlocked
+                        ? isActive
+                          ? 'Equipado no seu perfil'
+                          : 'Toque para equipar'
+                        : `Desbloqueia no Nível ${item.unlockedAtLevel}`}
                   </Text>
                 </View>
 
-                {!item.unlocked ? (
+                {isProLocked ? (
+                  <Badge
+                    label="Pro"
+                    variant="primary"
+                    icon={<Crown size={12} color={colors.primary} />}
+                  />
+                ) : !item.unlocked ? (
                   <Badge
                     label={`Nível ${item.unlockedAtLevel}`}
                     variant="neutral"
@@ -246,7 +287,8 @@ export function LevelCosmeticsCard({
         <View style={[styles.bordersGrid, { gap: spacing.sm }]}>
           {borders.map((item) => {
             const isActive = item.code === selectedBorderCode;
-            const disabled = !item.unlocked || isEquipping;
+            const isProLocked = Boolean(item.premiumOnly) && !isPremium;
+            const disabled = isEquipping || (!item.unlocked && !isProLocked);
             const swatchColor =
               item.code === 'BORDER_NONE'
                 ? colors.borderStrong
@@ -257,9 +299,16 @@ export function LevelCosmeticsCard({
                 key={item.code}
                 disabled={disabled}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !item.unlocked, selected: isActive }}
+                accessibilityState={{
+                  disabled: !item.unlocked && !isProLocked,
+                  selected: isActive,
+                }}
                 testID={`cosmetic-border-${item.code}`}
                 onPress={() => {
+                  if (isProLocked) {
+                    onOpenPaywall?.();
+                    return;
+                  }
                   if (!item.unlocked || isActive) {
                     return;
                   }
@@ -271,10 +320,22 @@ export function LevelCosmeticsCard({
                     backgroundColor: isActive
                       ? colors.primaryLight
                       : colors.bgSecondary,
-                    borderColor: isActive ? colors.primary : colors.border,
+                    borderColor: isActive
+                      ? colors.primary
+                      : item.premiumOnly
+                        ? colors.borderStrong
+                        : colors.border,
                     borderRadius: radii.md,
                     padding: spacing.md,
-                    opacity: !item.unlocked ? 0.55 : pressed ? 0.85 : 1,
+                    opacity: isProLocked
+                      ? pressed
+                        ? 0.85
+                        : 0.9
+                      : !item.unlocked
+                        ? 0.55
+                        : pressed
+                          ? 0.85
+                          : 1,
                   },
                 ]}
               >
@@ -289,7 +350,9 @@ export function LevelCosmeticsCard({
                       },
                     ]}
                   />
-                  {!item.unlocked ? (
+                  {isProLocked ? (
+                    <Crown size={14} color={colors.primary} />
+                  ) : !item.unlocked ? (
                     <Lock size={14} color={colors.textMuted} />
                   ) : isActive ? (
                     <Check size={14} color={colors.primary} />
@@ -305,7 +368,15 @@ export function LevelCosmeticsCard({
                   {item.displayName}
                 </Text>
 
-                {!item.unlocked ? (
+                {item.premiumOnly ? (
+                  <View style={{ marginTop: spacing.xs }}>
+                    <Badge
+                      label="Pro"
+                      variant="primary"
+                      icon={<Crown size={10} color={colors.primary} />}
+                    />
+                  </View>
+                ) : !item.unlocked ? (
                   <View style={{ marginTop: spacing.xs }}>
                     <Badge label={`Nível ${item.unlockedAtLevel}`} variant="neutral" />
                   </View>
@@ -378,6 +449,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderWidth: 1,
     gap: 10,
+  },
+  itemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   bordersGrid: {
     flexDirection: 'row',

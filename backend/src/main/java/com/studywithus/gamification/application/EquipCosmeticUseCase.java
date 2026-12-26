@@ -6,6 +6,7 @@ import com.studywithus.gamification.domain.UserCosmeticRepository;
 import com.studywithus.gamification.domain.UserLevel;
 import com.studywithus.gamification.domain.UserLevelRepository;
 import com.studywithus.shared.domain.DomainException;
+import com.studywithus.subscription.application.PlanLimitService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ public class EquipCosmeticUseCase {
 
     private final UserLevelRepository userLevelRepository;
     private final UserCosmeticRepository userCosmeticRepository;
+    private final PlanLimitService planLimitService;
 
     @Transactional
     public UserLevelResult execute(UUID userId, String titleOrCode, String avatarBorderCode) {
@@ -30,6 +32,9 @@ public class EquipCosmeticUseCase {
             LevelCosmeticCatalog.CosmeticDefinition titleDef = LevelCosmeticCatalog.findTitleByDisplayNameOrCode(titleOrCode)
                     .orElseThrow(() -> new DomainException(HttpStatus.BAD_REQUEST, "COSMETIC_NOT_FOUND", "Title cosmetic not found"));
 
+            if (titleDef.premiumOnly()) {
+                planLimitService.assertPremium(userId, "cosmetics");
+            }
             if (userLevel.getCurrentLevel() < titleDef.requiredLevel()) {
                 throw new DomainException(HttpStatus.FORBIDDEN, "COSMETIC_LOCKED", "Level too low for this title");
             }
@@ -41,6 +46,9 @@ public class EquipCosmeticUseCase {
                     .filter(d -> d.type() == CosmeticType.AVATAR_BORDER)
                     .orElseThrow(() -> new DomainException(HttpStatus.BAD_REQUEST, "COSMETIC_NOT_FOUND", "Avatar border cosmetic not found"));
 
+            if (borderDef.premiumOnly()) {
+                planLimitService.assertPremium(userId, "cosmetics");
+            }
             if (userLevel.getCurrentLevel() < borderDef.requiredLevel()) {
                 throw new DomainException(HttpStatus.FORBIDDEN, "COSMETIC_LOCKED", "Level too low for this avatar border");
             }

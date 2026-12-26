@@ -9,6 +9,8 @@ export const AVATAR_BORDER_COLORS = {
   BORDER_EMERALD: '#10b981',
   BORDER_DIAMOND: '#06b6d4',
   BORDER_AURORA: '#8b5cf6',
+  BORDER_PRO_ROYAL: '#7c3aed',
+  BORDER_PRO_NEBULA: '#ec4899',
 } as const;
 
 export type AvatarBorderCode = keyof typeof AVATAR_BORDER_COLORS;
@@ -82,6 +84,34 @@ export const LEVEL_COSMETIC_CATALOG: readonly CosmeticItem[] = [
     displayName: 'Borda Aurora',
     type: 'AVATAR_BORDER',
     unlockedAtLevel: 10,
+  },
+  {
+    code: 'TITLE_PRO_SCHOLAR',
+    displayName: 'Estudante Pro',
+    type: 'TITLE',
+    unlockedAtLevel: 1,
+    premiumOnly: true,
+  },
+  {
+    code: 'TITLE_PRO_VISIONARY',
+    displayName: 'Visionário Pro',
+    type: 'TITLE',
+    unlockedAtLevel: 1,
+    premiumOnly: true,
+  },
+  {
+    code: 'BORDER_PRO_ROYAL',
+    displayName: 'Borda Real Pro',
+    type: 'AVATAR_BORDER',
+    unlockedAtLevel: 1,
+    premiumOnly: true,
+  },
+  {
+    code: 'BORDER_PRO_NEBULA',
+    displayName: 'Borda Nebulosa Pro',
+    type: 'AVATAR_BORDER',
+    unlockedAtLevel: 1,
+    premiumOnly: true,
   },
 ] as const;
 

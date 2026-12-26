@@ -143,4 +143,10 @@ export const API_ENDPOINTS = {
   REALTIME: {
     STREAM: '/realtime/stream',
   },
+  SUBSCRIPTIONS: {
+    ME: '/subscriptions',
+    INITIATE: '/subscriptions',
+    CANCEL: '/subscriptions/cancel',
+    SYNC: '/subscriptions/sync',
+  },
 } as const;

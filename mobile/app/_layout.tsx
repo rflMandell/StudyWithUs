@@ -14,6 +14,7 @@ import { BiometricProvider, useBiometric } from '@/context/BiometricContext';
 import { NotificationProvider } from '@/context/NotificationContext';
 import { OfflineSyncProvider } from '@/context/OfflineSyncContext';
 import { PomodoroProvider } from '@/context/PomodoroContext';
+import { SubscriptionProvider } from '@/context/SubscriptionContext';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
 import { setupQueryNetworkManagers } from '@/services/networkService';
 import { createAppQueryClient, queryPersister } from '@/storage/localStorage';
@@ -57,7 +58,9 @@ function RootNavigator() {
       pathname === '/notifications' ||
       pathname === '/analytics' ||
       pathname === '/gamification' ||
-      pathname === '/pomodoro';
+      pathname === '/pomodoro' ||
+      pathname === '/paywall' ||
+      pathname === '/premium';
 
     if (status === 'unauthenticated') {
       if (isProtectedDeepLink) {
@@ -177,13 +180,15 @@ export default function RootLayout() {
             persistOptions={{ persister: queryPersister }}
           >
             <AuthProvider>
-              <NotificationProvider>
-                <OfflineSyncProvider>
-                  <PomodoroProvider>
-                    <AppShell />
-                  </PomodoroProvider>
-                </OfflineSyncProvider>
-              </NotificationProvider>
+              <SubscriptionProvider>
+                <NotificationProvider>
+                  <OfflineSyncProvider>
+                    <PomodoroProvider>
+                      <AppShell />
+                    </PomodoroProvider>
+                  </OfflineSyncProvider>
+                </NotificationProvider>
+              </SubscriptionProvider>
             </AuthProvider>
           </PersistQueryClientProvider>
         </ThemeProvider>

@@ -31,6 +31,7 @@ import {
 } from '@/components/gamification';
 import { Button, Card, ScreenContainer, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import {
   equipCosmetics,
   getBadgeCatalog,
@@ -59,6 +60,7 @@ const POINTS_PAGE_SIZE = 20;
 export default function GamificationScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
+  const { isPremium } = useSubscription();
   const { colors, radii, spacing, typography } = useTheme();
   const mountedRef = useRef(true);
 
@@ -387,6 +389,8 @@ export default function GamificationScreen() {
             userName={user?.name}
             avatarUrl={user?.avatarUrl}
             isEquipping={isEquipping}
+            isPremium={isPremium}
+            onOpenPaywall={() => router.push('/paywall?source=cosmetics' as Href)}
             onEquip={handleEquipCosmetic}
           />
         ) : (

@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "appScheme": "studywithus",
+  "entitlementId": "premium",
+  "offeringId": "default",
+  "ios": {
+    "bundleId": "com.studywithus.app",
+    "subscriptionGroupName": "StudyWithUs Pro",
+    "products": [
+      {
+        "productId": "studywithus_pro_monthly",
+        "revenueCatPackageId": "$rc_monthly",
+        "type": "AUTO_RENEWABLE_SUBSCRIPTION",
+        "billingPeriod": "P1M",
+        "referencePrice": {
+          "amount": 19.9,
+          "currency": "BRL",
+          "displayPrice": "R$ 19,90"
+        },
+        "localizations": {
+          "pt-BR": {
+            "title": "StudyWithUs Pro Mensal",
+            "description": "Acesso completo a analytics avançados, cosméticos exclusivos, comunidades ilimitadas e presets de Pomodoro personalizados. Renovação mensal automática."
+          }
+        }
+      },
+      {
+        "productId": "studywithus_pro_annual",
+        "revenueCatPackageId": "$rc_annual",
+        "type": "AUTO_RENEWABLE_SUBSCRIPTION",
+        "billingPeriod": "P1Y",
+        "referencePrice": {
+          "amount": 159.9,
+          "currency": "BRL",
+          "displayPrice": "R$ 159,90"
+        },
+        "localizations": {
+          "pt-BR": {
+            "title": "StudyWithUs Pro Anual",
+            "description": "Todos os benefícios do StudyWithUs Pro por 12 meses com economia de 33%. Inclui analytics avançados, cosméticos exclusivos, comunidades ilimitadas e presets de Pomodoro personalizados."
+          }
+        }
+      }
+    ]
+  },
+  "android": {
+    "packageName": "com.studywithus.app",
+    "subscriptionId": "studywithus_pro",
+    "localizations": {
+      "pt-BR": {
+        "title": "StudyWithUs Pro",
+        "description": "Desbloqueie analytics avançados, cosméticos exclusivos, comunidades ilimitadas e presets de Pomodoro personalizados."
+      }
+    },
+    "basePlans": [
+      {
+        "basePlanId": "monthly",
+        "googlePlayProductId": "studywithus_pro:monthly",
+        "revenueCatProductId": "studywithus_pro_monthly",
+        "revenueCatPackageId": "$rc_monthly",
+        "billingPeriod": "P1M",
+        "autoRenewing": true,
+        "referencePrice": {
+          "amount": 19.9,
+          "currency": "BRL",
+          "displayPrice": "R$ 19,90"
+        },
+        "localizations": {
+          "pt-BR": {
+            "title": "Plano Mensal",
+            "description": "Cobrança mensal com renovação automática. Cancele quando quiser pelo Google Play."
+          }
+        }
+      },
+      {
+        "basePlanId": "annual",
+        "googlePlayProductId": "studywithus_pro:annual",
+        "revenueCatProductId": "studywithus_pro_annual",
+        "revenueCatPackageId": "$rc_annual",
+        "billingPeriod": "P1Y",
+        "autoRenewing": true,
+        "referencePrice": {
+          "amount": 159.9,
+          "currency": "BRL",
+          "displayPrice": "R$ 159,90"
+        },
+        "localizations": {
+          "pt-BR": {
+            "title": "Plano Anual",
+            "description": "Cobrança anual com economia de 33% e renovação automática. Cancele quando quiser pelo Google Play."
+          }
+        }
+      }
+    ],
+    "productMappings": {
+      "studywithus_pro_monthly": "studywithus_pro:monthly",
+      "studywithus_pro_annual": "studywithus_pro:annual"
+    }
+  },
+  "revenueCat": {
+    "entitlementId": "premium",
+    "offeringId": "default",
+    "webhookPath": "/api/v1/webhooks/subscription/revenuecat",
+    "syncPath": "/api/v1/subscriptions/sync",
+    "supportedEvents": [
+      "INITIAL_PURCHASE",
+      "NON_RENEWING_PURCHASE",
+      "RENEWAL",
+      "CANCELLATION",
+      "UNCANCELLATION",
+      "PRODUCT_CHANGE",
+      "BILLING_ISSUE",
+      "SUBSCRIPTION_EXTENDED",
+      "SUBSCRIPTION_PAUSED",
+      "TEMPORARY_ENTITLEMENT_GRANT",
+      "REFUND_REVERSED",
+      "EXPIRATION",
+      "TRANSFER",
+      "TEST"
+    ]
+  },
+  "features": [
+    "advanced_analytics",
+    "premium_cosmetics",
+    "unlimited_communities",
+    "custom_pomodoro_presets"
+  ],
+  "featureDetails": {
+    "advanced_analytics": {
+      "title": "Analytics avançados",
+      "description": "Relatórios detalhados de desempenho, tendências semanais e comparativos por disciplina."
+    },
+    "premium_cosmetics": {
+      "title": "Cosméticos exclusivos",
+      "description": "Molduras, temas visuais e insígnias exclusivas para personalizar seu perfil."
+    },
+    "unlimited_communities": {
+      "title": "Comunidades ilimitadas",
+      "description": "Participe e crie quantas comunidades de estudo quiser, sem limite de grupos."
+    },
+    "custom_pomodoro_presets": {
+      "title": "Presets de Pomodoro personalizados",
+      "description": "Configure ciclos de foco, pausas curtas e longas sob medida para sua rotina."
+    }
+  }
+}

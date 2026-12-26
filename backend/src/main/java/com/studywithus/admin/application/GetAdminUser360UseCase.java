@@ -11,8 +11,8 @@ import com.studywithus.league.domain.LeagueRepository;
 import com.studywithus.league.domain.UserLeagueState;
 import com.studywithus.shared.domain.DomainException;
 import com.studywithus.subscription.domain.Subscription;
+import com.studywithus.subscription.domain.SubscriptionPlan;
 import com.studywithus.subscription.domain.SubscriptionRepository;
-import com.studywithus.subscription.domain.SubscriptionStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,7 +42,8 @@ public class GetAdminUser360UseCase {
                 .orElse(false);
 
         Subscription subscription = subscriptionRepository.findByUserId(userId).orElse(null);
-        boolean isPremium = subscription != null && subscription.getStatus() == SubscriptionStatus.ACTIVE;
+        boolean isPremium = subscription != null && subscription.isActive()
+                && subscription.getPlan() == SubscriptionPlan.PREMIUM;
         String plan = isPremium ? "PREMIUM" : "FREE";
         String subscriptionStatus = subscription != null ? subscription.getStatus().name() : "NONE";
 

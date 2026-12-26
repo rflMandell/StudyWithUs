@@ -7,6 +7,8 @@ import {
   BarChart3,
   Bell,
   CheckCircle2,
+  ChevronRight,
+  Crown,
   Edit3,
   ExternalLink,
   Flame,
@@ -33,6 +35,7 @@ import {
 import { ImageLightboxModal } from '@/components/social';
 import { Badge, Button, Card, ScreenContainer, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import {
   acceptFollowRequest,
   getFollowStatus,
@@ -70,6 +73,7 @@ function getRoleBadgeLabel(role?: string): string | null {
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
+  const { isPremium } = useSubscription();
   const { colors, radii, spacing } = useTheme();
 
   const [localUserOverride, setLocalUserOverride] = useState<User | null>(null);
@@ -221,6 +225,14 @@ export default function ProfileScreen() {
           <Text variant="bodyMuted">{`@${activeUser?.username ?? 'usuario'}`}</Text>
 
           <View style={[styles.badgesRow, { gap: spacing.xs, marginTop: spacing.xs }]}>
+            {isPremium ? (
+              <Badge
+                testID="profile-pro-badge"
+                label="PRO"
+                variant="primary"
+                icon={<Crown size={12} color={colors.primary} />}
+              />
+            ) : null}
             {activeUser?.level != null ? (
               <Badge label={`Nível ${activeUser.level}`} variant="primary" />
             ) : null}
@@ -305,6 +317,46 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Card>
+
+      {/* Upgrade Banner (Free users only) */}
+      {!isPremium ? (
+        <Pressable
+          testID="profile-upgrade-banner"
+          accessibilityRole="button"
+          onPress={() => router.push('/paywall?source=profile' as Href)}
+          style={({ pressed }) => [
+            styles.upgradeBanner,
+            {
+              backgroundColor: colors.primaryLight,
+              borderColor: colors.borderStrong,
+              borderRadius: radii.lg,
+              padding: spacing.md,
+              opacity: pressed ? 0.88 : 1,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.upgradeIconBox,
+              {
+                backgroundColor: colors.primary,
+                borderRadius: radii.md,
+              },
+            ]}
+          >
+            <Crown size={18} color={colors.textInverse} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="label" color={colors.primary}>
+              Seja StudyWithUs Pro
+            </Text>
+            <Text variant="caption">
+              Libere analytics avançados, cosméticos e comunidades ilimitadas.
+            </Text>
+          </View>
+          <ChevronRight size={18} color={colors.primary} />
+        </Pressable>
+      ) : null}
 
       {/* Pending Follow Requests */}
       <FollowRequestsSection
@@ -755,5 +807,17 @@ const styles = StyleSheet.create({
   },
   checkinItem: {
     borderWidth: 1,
+  },
+  upgradeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    gap: 12,
+  },
+  upgradeIconBox: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

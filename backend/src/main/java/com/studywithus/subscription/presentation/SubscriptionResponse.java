@@ -1,6 +1,8 @@
 package com.studywithus.subscription.presentation;
 
 import com.studywithus.subscription.application.SubscriptionResult;
+import com.studywithus.subscription.domain.SubscriptionBillingPeriod;
+import com.studywithus.subscription.domain.SubscriptionEnvironment;
 import com.studywithus.subscription.domain.SubscriptionPlan;
 import com.studywithus.subscription.domain.SubscriptionProvider;
 import com.studywithus.subscription.domain.SubscriptionStatus;
@@ -17,7 +19,17 @@ public record SubscriptionResponse(
         boolean active,
         Instant startedAt,
         Instant expiresAt,
-        Instant createdAt
+        Instant createdAt,
+        boolean premium,
+        String productId,
+        String entitlementId,
+        SubscriptionBillingPeriod billingPeriod,
+        boolean willRenew,
+        boolean inGracePeriod,
+        Instant gracePeriodExpiresAt,
+        SubscriptionEnvironment environment,
+        String managementUrl,
+        boolean managedExternally
 ) {
     public static SubscriptionResponse from(SubscriptionResult result) {
         return new SubscriptionResponse(
@@ -29,7 +41,17 @@ public record SubscriptionResponse(
                 result.active(),
                 result.startedAt(),
                 result.expiresAt(),
-                result.createdAt()
+                result.createdAt(),
+                result.premium(),
+                result.productId(),
+                result.entitlementId(),
+                result.billingPeriod(),
+                result.willRenew(),
+                result.inGracePeriod(),
+                result.gracePeriodExpiresAt(),
+                result.environment(),
+                result.managementUrl(),
+                result.managedExternally()
         );
     }
 }

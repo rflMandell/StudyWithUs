@@ -124,5 +124,11 @@ app:
       sha256-cert-fingerprints: ${ANDROID_SHA256_CERT_FINGERPRINTS:}
 
 subscription:
+  webhook:
+    secret: ${SUBSCRIPTION_WEBHOOK_SECRET:}
   revenuecat:
     webhook-secret: ${REVENUECAT_WEBHOOK_SECRET:}
+    api-key: ${REVENUECAT_SECRET_API_KEY:}
+    base-url: ${REVENUECAT_API_BASE_URL:https://api.revenuecat.com}
+    entitlement-id: ${REVENUECAT_ENTITLEMENT_ID:premium}
+    allow-sandbox: ${REVENUECAT_ALLOW_SANDBOX:true}

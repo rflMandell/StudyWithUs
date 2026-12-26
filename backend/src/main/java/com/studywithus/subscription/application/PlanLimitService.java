@@ -28,6 +28,18 @@ public class PlanLimitService {
     }
 
     @Transactional(readOnly = true)
+    public void assertPremium(UUID userId, String feature) {
+        if (isPremium(userId)) {
+            return;
+        }
+        throw new DomainException(
+                HttpStatus.FORBIDDEN,
+                "PAYWALL_PREMIUM_REQUIRED",
+                "Recurso exclusivo para assinantes StudyWithUs Pro: " + feature
+        );
+    }
+
+    @Transactional(readOnly = true)
     public void assertCanCreateCommunity(UUID userId) {
         if (isPremium(userId)) {
             return;

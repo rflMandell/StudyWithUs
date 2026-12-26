@@ -5,8 +5,6 @@ import com.studywithus.shared.domain.DomainException;
 import com.studywithus.subscription.domain.PaymentProviderPort;
 import com.studywithus.subscription.domain.Subscription;
 import com.studywithus.subscription.domain.SubscriptionActivatedEvent;
-import com.studywithus.subscription.domain.SubscriptionCanceledEvent;
-import com.studywithus.subscription.domain.SubscriptionEvent;
 import com.studywithus.subscription.domain.SubscriptionEventRepository;
 import com.studywithus.subscription.domain.SubscriptionPlan;
 import com.studywithus.subscription.domain.SubscriptionProvider;
@@ -44,6 +42,9 @@ class ProcessWebhookUseCaseTest {
 
     @Mock
     private SubscriptionEventRepository subscriptionEventRepository;
+
+    @Mock
+    private SubscriptionEventRecorder subscriptionEventRecorder;
 
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
@@ -89,14 +90,17 @@ class ProcessWebhookUseCaseTest {
         );
 
         when(subscriptionRepository.findByExternalId(sessionId)).thenReturn(Optional.of(pendingSub));
+        when(subscriptionEventRecorder.recordIfAbsent(pendingSub.getId(), "evt_001", "checkout.session.completed", payload)).thenReturn(true);
         when(subscriptionRepository.save(any(Subscription.class))).thenAnswer(inv -> inv.getArgument(0));
 
         useCase.execute(new ProcessWebhookCommand("valid-sig", payload));
 
         assertThat(pendingSub.isActive()).isTrue();
         assertThat(pendingSub.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        assertThat(pendingSub.getEntitlementId()).isEqualTo("premium");
+        assertThat(pendingSub.isWillRenew()).isTrue();
 
-        verify(subscriptionEventRepository).save(any(SubscriptionEvent.class));
+        verify(subscriptionEventRecorder).recordIfAbsent(pendingSub.getId(), "evt_001", "checkout.session.completed", payload);
         verify(subscriptionRepository).save(pendingSub);
         verify(eventPublisher).publishEvent(any(SubscriptionActivatedEvent.class));
     }
@@ -116,7 +120,7 @@ class ProcessWebhookUseCaseTest {
 
         useCase.execute(new ProcessWebhookCommand("valid-sig", payload));
 
-        verify(subscriptionEventRepository, never()).save(any(SubscriptionEvent.class));
+        verify(subscriptionEventRecorder, never()).recordIfAbsent(any(), any(), any(), any());
         verify(subscriptionRepository, never()).save(any(Subscription.class));
     }
 

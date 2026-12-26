@@ -8,7 +8,8 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { Globe, Lock, X } from 'lucide-react-native';
+import { type Href, useRouter } from 'expo-router';
+import { Crown, Globe, Lock, X } from 'lucide-react-native';
 import type { Community, CommunityVisibility } from '@studywithus/shared/types';
 import { validateCommunityName } from '@studywithus/shared/utils';
 
@@ -31,6 +32,7 @@ export function CreateCommunityModal({
   onClose,
   onCreated,
 }: CreateCommunityModalProps) {
+  const router = useRouter();
   const { colors, radii, spacing } = useTheme();
 
   const [name, setName] = useState('');
@@ -39,6 +41,7 @@ export function CreateCommunityModal({
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isPaywallLimitError, setIsPaywallLimitError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -49,6 +52,7 @@ export function CreateCommunityModal({
       setTimezone(DEFAULT_TIMEZONE);
       setNameError(null);
       setSubmitError(null);
+      setIsPaywallLimitError(false);
       setSubmitting(false);
     }
   }, [visible]);
@@ -66,6 +70,7 @@ export function CreateCommunityModal({
 
     setNameError(null);
     setSubmitError(null);
+    setIsPaywallLimitError(false);
     setSubmitting(true);
 
     try {
@@ -83,6 +88,15 @@ export function CreateCommunityModal({
         err,
         'Não foi possível criar a comunidade. Tente novamente.',
       );
+      const lowerMessage = extracted.message.toLowerCase();
+      const limitHit =
+        extracted.code === 'PAYWALL_LIMIT_EXCEEDED' ||
+        (extracted.status === 403 &&
+          (lowerMessage.includes('limite') ||
+            lowerMessage.includes('limit') ||
+            lowerMessage.includes('premium') ||
+            lowerMessage.includes('pro')));
+      setIsPaywallLimitError(limitHit);
       setSubmitError(extracted.message);
     } finally {
       setSubmitting(false);
@@ -272,12 +286,27 @@ export function CreateCommunityModal({
                     borderColor: colors.dangerBorder,
                     borderRadius: radii.md,
                     padding: spacing.md,
+                    gap: spacing.sm,
                   },
                 ]}
               >
                 <Text variant="caption" color={colors.dangerText}>
                   {submitError}
                 </Text>
+                {isPaywallLimitError ? (
+                  <Button
+                    testID="create-community-upgrade-button"
+                    title="Desbloquear comunidades ilimitadas"
+                    variant="primary"
+                    size="sm"
+                    fullWidth
+                    leftIcon={<Crown size={14} color={colors.textInverse} />}
+                    onPress={() => {
+                      onClose();
+                      router.push('/paywall?source=communities' as Href);
+                    }}
+                  />
+                ) : null}
               </View>
             ) : null}
 

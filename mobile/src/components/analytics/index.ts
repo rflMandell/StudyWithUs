@@ -4,3 +4,7 @@ export {
   SubjectDistributionChart,
   type SubjectDistributionChartProps,
 } from './SubjectDistributionChart';
+export {
+  AdvancedAnalyticsCard,
+  type AdvancedAnalyticsCardProps,
+} from './AdvancedAnalyticsCard';

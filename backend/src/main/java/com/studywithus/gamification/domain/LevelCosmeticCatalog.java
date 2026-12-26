@@ -10,8 +10,13 @@ public final class LevelCosmeticCatalog {
             String code,
             String displayName,
             CosmeticType type,
-            int requiredLevel
-    ) {}
+            int requiredLevel,
+            boolean premiumOnly
+    ) {
+        public CosmeticDefinition(String code, String displayName, CosmeticType type, int requiredLevel) {
+            this(code, displayName, type, requiredLevel, false);
+        }
+    }
 
     private static final List<CosmeticDefinition> DEFINITIONS = List.of(
             new CosmeticDefinition("TITLE_CALOURO", "Calouro", CosmeticType.TITLE, 1),
@@ -27,20 +32,24 @@ public final class LevelCosmeticCatalog {
             new CosmeticDefinition("TITLE_ERUDITO", "Erudito", CosmeticType.TITLE, 7),
             new CosmeticDefinition("BORDER_DIAMOND", "Borda Diamante", CosmeticType.AVATAR_BORDER, 7),
             new CosmeticDefinition("TITLE_LENDA_ESTUDOS", "Lenda dos Estudos", CosmeticType.TITLE, 10),
-            new CosmeticDefinition("BORDER_AURORA", "Borda Aurora", CosmeticType.AVATAR_BORDER, 10)
+            new CosmeticDefinition("BORDER_AURORA", "Borda Aurora", CosmeticType.AVATAR_BORDER, 10),
+            new CosmeticDefinition("TITLE_PRO_SCHOLAR", "Estudante Pro", CosmeticType.TITLE, 1, true),
+            new CosmeticDefinition("TITLE_PRO_VISIONARY", "Visionário Pro", CosmeticType.TITLE, 1, true),
+            new CosmeticDefinition("BORDER_PRO_ROYAL", "Borda Real Pro", CosmeticType.AVATAR_BORDER, 1, true),
+            new CosmeticDefinition("BORDER_PRO_NEBULA", "Borda Nebulosa Pro", CosmeticType.AVATAR_BORDER, 1, true)
     );
 
     private LevelCosmeticCatalog() {}
 
     public static List<CosmeticDefinition> getUnlockedUpToLevel(int level) {
         return DEFINITIONS.stream()
-                .filter(d -> d.requiredLevel() <= level)
+                .filter(d -> !d.premiumOnly() && d.requiredLevel() <= level)
                 .toList();
     }
 
     public static String getDefaultTitleForLevel(int level) {
         return DEFINITIONS.stream()
-                .filter(d -> d.type() == CosmeticType.TITLE && d.requiredLevel() <= level)
+                .filter(d -> !d.premiumOnly() && d.type() == CosmeticType.TITLE && d.requiredLevel() <= level)
                 .max(Comparator.comparingInt(CosmeticDefinition::requiredLevel))
                 .map(CosmeticDefinition::displayName)
                 .orElse("Calouro");
@@ -48,7 +57,7 @@ public final class LevelCosmeticCatalog {
 
     public static String getDefaultBorderForLevel(int level) {
         return DEFINITIONS.stream()
-                .filter(d -> d.type() == CosmeticType.AVATAR_BORDER && d.requiredLevel() <= level)
+                .filter(d -> !d.premiumOnly() && d.type() == CosmeticType.AVATAR_BORDER && d.requiredLevel() <= level)
                 .max(Comparator.comparingInt(CosmeticDefinition::requiredLevel))
                 .map(CosmeticDefinition::code)
                 .orElse("BORDER_NONE");

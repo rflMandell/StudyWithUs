@@ -197,13 +197,16 @@ export function mergeBadgesCatalog(
 
 export function mergeCosmeticsCatalog(
   level: number,
-  unlocked: CosmeticItem[]
+  unlocked: CosmeticItem[],
+  isPremium = false
 ): MergedCosmeticsCatalog {
   const unlockedCodes = new Set(unlocked.map((item) => item.code));
   const mergedByCode = new Map<string, MergedCosmeticItem>();
 
   for (const item of LEVEL_COSMETIC_CATALOG) {
-    const isUnlocked = unlockedCodes.has(item.code) || level >= item.unlockedAtLevel;
+    const isUnlocked = item.premiumOnly
+      ? isPremium
+      : unlockedCodes.has(item.code) || level >= item.unlockedAtLevel;
     mergedByCode.set(item.code, {
       ...item,
       unlocked: isUnlocked,
@@ -214,7 +217,7 @@ export function mergeCosmeticsCatalog(
     if (!mergedByCode.has(item.code)) {
       mergedByCode.set(item.code, {
         ...item,
-        unlocked: true,
+        unlocked: item.premiumOnly ? isPremium : true,
       });
     }
   }

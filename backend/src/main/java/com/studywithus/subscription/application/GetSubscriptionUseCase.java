@@ -1,7 +1,7 @@
 package com.studywithus.subscription.application;
 
-import com.studywithus.subscription.domain.Subscription;
 import com.studywithus.subscription.domain.SubscriptionRepository;
+import com.studywithus.subscription.domain.SubscriptionStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +18,8 @@ public class GetSubscriptionUseCase {
     public SubscriptionResult execute(UUID userId) {
         return subscriptionRepository.findByUserId(userId)
                 .map(sub -> {
-                    if (sub.getStatus() == com.studywithus.subscription.domain.SubscriptionStatus.ACTIVE && !sub.isActive()) {
+                    if ((sub.getStatus() == SubscriptionStatus.ACTIVE || sub.getStatus() == SubscriptionStatus.PAST_DUE)
+                            && !sub.isActive()) {
                         sub.expire();
                         subscriptionRepository.save(sub);
                     }

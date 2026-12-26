@@ -25,6 +25,7 @@ import {
   LocalRemindersCard,
   WidgetsPreviewCard,
 } from '@/components/settings';
+import { SubscriptionSettingsCard } from '@/components/subscription';
 import { Badge, Button, Card, Input, ScreenContainer, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useBiometric } from '@/context/BiometricContext';
@@ -376,6 +377,9 @@ export default function SettingsScreen() {
           Personalize a aparência e gerencie a segurança da sua conta.
         </Text>
       </View>
+
+      {/* Subscription Card */}
+      <SubscriptionSettingsCard />
 
       {/* Appearance Card */}
       <Card variant="elevated">

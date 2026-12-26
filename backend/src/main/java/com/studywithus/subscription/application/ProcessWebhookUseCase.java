@@ -7,14 +7,12 @@ import com.studywithus.subscription.domain.PaymentProviderPort;
 import com.studywithus.subscription.domain.Subscription;
 import com.studywithus.subscription.domain.SubscriptionActivatedEvent;
 import com.studywithus.subscription.domain.SubscriptionCanceledEvent;
-import com.studywithus.subscription.domain.SubscriptionEvent;
 import com.studywithus.subscription.domain.SubscriptionEventRepository;
 import com.studywithus.subscription.domain.SubscriptionPlan;
 import com.studywithus.subscription.domain.SubscriptionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +30,7 @@ public class ProcessWebhookUseCase {
     private final PaymentProviderPort paymentProviderPort;
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionEventRepository subscriptionEventRepository;
+    private final SubscriptionEventRecorder subscriptionEventRecorder;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -69,16 +68,12 @@ public class ProcessWebhookUseCase {
         String externalId = extractExternalId(root);
         Subscription subscription = resolveSubscription(root, externalId);
 
-        SubscriptionEvent event = SubscriptionEvent.create(
+        if (!subscriptionEventRecorder.recordIfAbsent(
                 subscription != null ? subscription.getId() : null,
                 providerEventId,
                 eventType,
                 command.rawPayload()
-        );
-        try {
-            subscriptionEventRepository.save(event);
-        } catch (DataIntegrityViolationException ex) {
-            log.info("Duplicate webhook event ignored (concurrent): {}", providerEventId);
+        )) {
             return;
         }
 
@@ -96,6 +91,8 @@ public class ProcessWebhookUseCase {
                 if (targetPlan != null) {
                     subscription.setPlan(targetPlan);
                 }
+                subscription.setEntitlementId("premium");
+                subscription.setWillRenew(true);
                 subscription.activate(Instant.now().plus(30, ChronoUnit.DAYS));
                 subscriptionRepository.save(subscription);
                 eventPublisher.publishEvent(new SubscriptionActivatedEvent(

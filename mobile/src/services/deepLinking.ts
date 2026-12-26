@@ -174,6 +174,10 @@ export function resolveDeepLinkUrl(rawUrl: string | null | undefined): string | 
         ? `/(tabs)?compose=1&communityId=${encodeURIComponent(communityId)}`
         : '/(tabs)?compose=1';
     }
+    if (single === 'paywall' || single === 'premium') {
+      const source = normalizeQueryValue(parsed.searchParams.get('source'));
+      return source ? `/paywall?source=${encodeURIComponent(source)}` : '/paywall';
+    }
     return null;
   }
 
@@ -288,6 +292,10 @@ export function resolveNotificationDeepLink(
 
   if (type === 'STREAK_PROTECTION') {
     return '/(tabs)?compose=1';
+  }
+
+  if (type === 'SUBSCRIPTION_EXPIRING' || type === 'BILLING_ISSUE') {
+    return '/paywall?source=settings';
   }
 
   return null;

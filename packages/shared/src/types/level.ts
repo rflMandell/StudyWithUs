@@ -5,6 +5,7 @@ export interface CosmeticItem {
   displayName: string;
   type: CosmeticType;
   unlockedAtLevel: number;
+  premiumOnly?: boolean;
 }
 
 export interface UserLevel {

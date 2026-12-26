@@ -660,6 +660,201 @@ jest.mock('react-native-svg', () => {
   };
 });
 
+// Phase 6 mock: RevenueCat (react-native-purchases)
+const mockCustomerInfoListeners = new Set<(info: Record<string, unknown>) => void>();
+let mockCustomerInfo: Record<string, unknown> = {
+  entitlements: {
+    all: {},
+    active: {},
+    verification: 'NOT_REQUESTED',
+  },
+  activeSubscriptions: [],
+  allPurchasedProductIdentifiers: [],
+  latestExpirationDate: null,
+  firstSeen: '2026-01-01T00:00:00.000Z',
+  originalAppUserId: 'mock-user',
+  requestDate: '2026-01-01T00:00:00.000Z',
+  allExpirationDates: {},
+  allPurchaseDates: {},
+  originalApplicationVersion: null,
+  originalPurchaseDate: null,
+  managementURL: null,
+  nonSubscriptionTransactions: [],
+  subscriptionsByProductIdentifier: {},
+};
+let mockOfferings: Record<string, unknown> = {
+  all: {},
+  current: null,
+};
+let mockIsAnonymous = false;
+
+const createDefaultMockCustomerInfo = (): Record<string, unknown> => ({
+  entitlements: {
+    all: {},
+    active: {},
+    verification: 'NOT_REQUESTED',
+  },
+  activeSubscriptions: [],
+  allPurchasedProductIdentifiers: [],
+  latestExpirationDate: null,
+  firstSeen: '2026-01-01T00:00:00.000Z',
+  originalAppUserId: 'mock-user',
+  requestDate: '2026-01-01T00:00:00.000Z',
+  allExpirationDates: {},
+  allPurchaseDates: {},
+  originalApplicationVersion: null,
+  originalPurchaseDate: null,
+  managementURL: null,
+  nonSubscriptionTransactions: [],
+  subscriptionsByProductIdentifier: {},
+});
+
+const resetMockPurchasesState = () => {
+  mockCustomerInfo = createDefaultMockCustomerInfo();
+  mockOfferings = { all: {}, current: null };
+  mockIsAnonymous = false;
+  mockCustomerInfoListeners.clear();
+};
+
+jest.mock('react-native-purchases', () => {
+  const LOG_LEVEL = {
+    VERBOSE: 'VERBOSE',
+    DEBUG: 'DEBUG',
+    INFO: 'INFO',
+    WARN: 'WARN',
+    ERROR: 'ERROR',
+  };
+
+  const PURCHASES_ERROR_CODE = {
+    UNKNOWN_ERROR: '0',
+    PURCHASE_CANCELLED_ERROR: '1',
+    STORE_PROBLEM_ERROR: '2',
+    PURCHASE_NOT_ALLOWED_ERROR: '3',
+    PURCHASE_INVALID_ERROR: '4',
+    PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR: '5',
+    PRODUCT_ALREADY_PURCHASED_ERROR: '6',
+    RECEIPT_ALREADY_IN_USE_ERROR: '7',
+    INVALID_RECEIPT_ERROR: '8',
+    MISSING_RECEIPT_FILE_ERROR: '9',
+    NETWORK_ERROR: '10',
+    INVALID_CREDENTIALS_ERROR: '11',
+    UNEXPECTED_BACKEND_RESPONSE_ERROR: '12',
+    RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR: '13',
+    INVALID_APP_USER_ID_ERROR: '14',
+    OPERATION_ALREADY_IN_PROGRESS_ERROR: '15',
+    UNKNOWN_BACKEND_ERROR: '16',
+    INVALID_APPLE_SUBSCRIPTION_KEY_ERROR: '17',
+    INELIGIBLE_ERROR: '18',
+    INSUFFICIENT_PERMISSIONS_ERROR: '19',
+    PAYMENT_PENDING_ERROR: '20',
+    INVALID_SUBSCRIBER_ATTRIBUTES_ERROR: '21',
+    LOG_OUT_ANONYMOUS_USER_ERROR: '22',
+    CONFIGURATION_ERROR: '23',
+    UNSUPPORTED_ERROR: '24',
+    EMPTY_SUBSCRIBER_ATTRIBUTES_ERROR: '25',
+    PRODUCT_DISCOUNT_MISSING_IDENTIFIER_ERROR: '26',
+    PRODUCT_DISCOUNT_MISSING_SUBSCRIPTION_GROUP_IDENTIFIER_ERROR: '28',
+    CUSTOMER_INFO_ERROR: '29',
+    SYSTEM_INFO_ERROR: '30',
+    BEGIN_REFUND_REQUEST_ERROR: '31',
+    PRODUCT_REQUEST_TIMED_OUT_ERROR: '32',
+    API_ENDPOINT_BLOCKED: '33',
+    INVALID_PROMOTIONAL_OFFER_ERROR: '34',
+    OFFLINE_CONNECTION_ERROR: '35',
+    TEST_STORE_SIMULATED_PURCHASE_ERROR: '42',
+  };
+
+  const PACKAGE_TYPE = {
+    UNKNOWN: 'UNKNOWN',
+    CUSTOM: 'CUSTOM',
+    LIFETIME: 'LIFETIME',
+    ANNUAL: 'ANNUAL',
+    SIX_MONTH: 'SIX_MONTH',
+    THREE_MONTH: 'THREE_MONTH',
+    TWO_MONTH: 'TWO_MONTH',
+    MONTHLY: 'MONTHLY',
+    WEEKLY: 'WEEKLY',
+  };
+
+  const Purchases = {
+    LOG_LEVEL,
+    PURCHASES_ERROR_CODE,
+    PACKAGE_TYPE,
+    configure: jest.fn(),
+    setLogLevel: jest.fn(async () => undefined),
+    logIn: jest.fn(async (appUserID: string) => ({
+      customerInfo: { ...mockCustomerInfo, originalAppUserId: appUserID },
+      created: false,
+    })),
+    logOut: jest.fn(async () => ({ ...mockCustomerInfo })),
+    isAnonymous: jest.fn(async () => mockIsAnonymous),
+    getOfferings: jest.fn(async () => mockOfferings),
+    getCustomerInfo: jest.fn(async () => mockCustomerInfo),
+    purchasePackage: jest.fn(async (pkg: { product?: { identifier?: string } }) => ({
+      productIdentifier: pkg?.product?.identifier ?? 'studywithus_pro_annual',
+      customerInfo: mockCustomerInfo,
+      transaction: {
+        transactionIdentifier: 'mock-tx-1',
+        productIdentifier: pkg?.product?.identifier ?? 'studywithus_pro_annual',
+        purchaseDate: '2026-01-01T00:00:00.000Z',
+        purchaseToken: null,
+      },
+    })),
+    restorePurchases: jest.fn(async () => mockCustomerInfo),
+    addCustomerInfoUpdateListener: jest.fn(
+      (listener: (info: Record<string, unknown>) => void) => {
+        mockCustomerInfoListeners.add(listener);
+      },
+    ),
+    removeCustomerInfoUpdateListener: jest.fn(
+      (listener: (info: Record<string, unknown>) => void) => {
+        return mockCustomerInfoListeners.delete(listener);
+      },
+    ),
+    __resetMockPurchases: () => {
+      resetMockPurchasesState();
+      Purchases.configure.mockClear();
+      Purchases.setLogLevel.mockClear();
+      Purchases.logIn.mockClear();
+      Purchases.logOut.mockClear();
+      Purchases.isAnonymous.mockClear();
+      Purchases.getOfferings.mockClear();
+      Purchases.getCustomerInfo.mockClear();
+      Purchases.purchasePackage.mockClear();
+      Purchases.restorePurchases.mockClear();
+      Purchases.addCustomerInfoUpdateListener.mockClear();
+      Purchases.removeCustomerInfoUpdateListener.mockClear();
+    },
+    __setMockCustomerInfo: (nextInfo: Record<string, unknown>) => {
+      mockCustomerInfo = nextInfo;
+    },
+    __setMockOfferings: (nextOfferings: Record<string, unknown>) => {
+      mockOfferings = nextOfferings;
+    },
+    __setMockIsAnonymous: (value: boolean) => {
+      mockIsAnonymous = value;
+    },
+    __emitCustomerInfoUpdate: (info?: Record<string, unknown>) => {
+      const payload = info ?? mockCustomerInfo;
+      mockCustomerInfo = payload;
+      mockCustomerInfoListeners.forEach((listener) => listener(payload));
+    },
+  };
+
+  return {
+    __esModule: true,
+    default: Purchases,
+    LOG_LEVEL,
+    PURCHASES_ERROR_CODE,
+    PACKAGE_TYPE,
+    __resetMockPurchases: Purchases.__resetMockPurchases,
+    __setMockCustomerInfo: Purchases.__setMockCustomerInfo,
+    __setMockOfferings: Purchases.__setMockOfferings,
+    __setMockIsAnonymous: Purchases.__setMockIsAnonymous,
+    __emitCustomerInfoUpdate: Purchases.__emitCustomerInfoUpdate,
+  };
+});
+
 beforeEach(() => {
   mockSecureStoreMemory.clear();
   mockSqliteMemory.clear();
@@ -672,4 +867,5 @@ beforeEach(() => {
     type: 'wifi',
   };
   mockNetInfoListeners.clear();
+  resetMockPurchasesState();
 });

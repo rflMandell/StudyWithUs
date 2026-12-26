@@ -24,6 +24,14 @@ public class CancelSubscriptionUseCase {
         Subscription subscription = subscriptionRepository.findByUserId(userId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "SUBSCRIPTION_NOT_FOUND", "No subscription found for user"));
 
+        if (subscription.isManagedExternally()) {
+            throw new DomainException(
+                    HttpStatus.BAD_REQUEST,
+                    "MANAGED_BY_STORE",
+                    "Assinaturas mobile devem ser gerenciadas diretamente na App Store ou Google Play"
+            );
+        }
+
         if (!subscription.isActive()) {
             throw new DomainException(HttpStatus.BAD_REQUEST, "SUBSCRIPTION_NOT_ACTIVE", "Subscription is not active");
         }
