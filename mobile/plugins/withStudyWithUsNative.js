@@ -237,9 +237,13 @@ function copyDirectoryRecursive(sourceDir, destDir, copied) {
   }
 }
 
+const IOS_APP_PRIVACY_MANIFEST = 'PrivacyInfo.xcprivacy';
+const IOS_WIDGET_PRIVACY_MANIFEST = 'StudyWithUsWidgets-PrivacyInfo.xcprivacy';
+
 function copyIosNativeFiles(projectRoot, iosProjectRoot, appName = 'StudyWithUs') {
   const sourceDir = path.join(projectRoot, 'native', 'ios');
-  const bridgeDestDir = path.join(iosProjectRoot, appName, 'StudyWithUsNative');
+  const appDestDir = path.join(iosProjectRoot, appName);
+  const bridgeDestDir = path.join(appDestDir, 'StudyWithUsNative');
   const widgetDestDir = path.join(iosProjectRoot, WIDGET_EXTENSION_NAME);
   const copied = [];
 
@@ -255,6 +259,16 @@ function copyIosNativeFiles(projectRoot, iosProjectRoot, appName = 'StudyWithUs'
     if (fs.existsSync(src)) {
       copied.push(copyFileExact(src, path.join(widgetDestDir, fileName)));
     }
+  }
+
+  const appPrivacySrc = path.join(sourceDir, IOS_APP_PRIVACY_MANIFEST);
+  if (fs.existsSync(appPrivacySrc)) {
+    copied.push(copyFileExact(appPrivacySrc, path.join(appDestDir, 'PrivacyInfo.xcprivacy')));
+  }
+
+  const widgetPrivacySrc = path.join(sourceDir, IOS_WIDGET_PRIVACY_MANIFEST);
+  if (fs.existsSync(widgetPrivacySrc)) {
+    copied.push(copyFileExact(widgetPrivacySrc, path.join(widgetDestDir, 'PrivacyInfo.xcprivacy')));
   }
 
   return copied;

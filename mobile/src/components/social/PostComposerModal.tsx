@@ -421,6 +421,7 @@ export function PostComposerModal({
           ]}
         >
           <Pressable
+            testID="composer-close-button"
             accessibilityRole="button"
             accessibilityLabel="Fechar"
             onPress={onClose}
@@ -431,6 +432,7 @@ export function PostComposerModal({
           <Text variant="h3">Novo post</Text>
           {hasContent ? (
             <Pressable
+              testID="composer-discard-draft-button"
               accessibilityRole="button"
               accessibilityLabel="Descartar rascunho"
               onPress={() => void handleDiscardDraft()}
@@ -452,6 +454,7 @@ export function PostComposerModal({
         >
           {!offlineSync.isOnline ? (
             <View
+              testID="composer-offline-banner"
               style={[
                 styles.offlineBanner,
                 {
@@ -476,6 +479,7 @@ export function PostComposerModal({
               contentContainerStyle={{ gap: spacing.sm, paddingVertical: 2 }}
             >
               <Pressable
+                testID="composer-community-free"
                 accessibilityRole="radio"
                 accessibilityState={{ selected: selectedCommunityId === null }}
                 onPress={() => setSelectedCommunityId(null)}
@@ -513,6 +517,7 @@ export function PostComposerModal({
                 return (
                   <Pressable
                     key={community.id}
+                    testID={`composer-community-${community.id}`}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected }}
                     onPress={() => {
@@ -680,7 +685,10 @@ export function PostComposerModal({
           ) : null}
 
           {stageLabel ? (
-            <View style={[styles.stageRow, { gap: spacing.sm }]}>
+            <View
+              testID="composer-stage-indicator"
+              style={[styles.stageRow, { gap: spacing.sm }]}
+            >
               <ActivityIndicator size="small" color={colors.primary} />
               <Text variant="caption" color={colors.primary}>
                 {stageLabel}
@@ -690,6 +698,7 @@ export function PostComposerModal({
 
           {errorMessage ? (
             <View
+              testID="composer-error"
               style={[
                 styles.errorBox,
                 {

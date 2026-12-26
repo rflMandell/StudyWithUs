@@ -1,0 +1,85 @@
+appId: com.studywithus.app
+name: "03 - Check-in Online & Offline Queue Sync"
+tags:
+  - checkin
+  - offline
+env:
+  CHECKIN_ONLINE_CAPTION: "Check-in E2E online via Maestro"
+  CHECKIN_OFFLINE_CAPTION: "Check-in E2E offline via Maestro"
+---
+- runFlow: ../subflows/login.yaml
+
+# --- Online check-in flow ---
+- tapOn:
+    id: feed-fab-compose
+
+- extendedWaitUntil:
+    visible:
+      id: composer-caption-input
+    timeout: 10000
+
+- tapOn:
+    id: composer-caption-input
+- inputText: ${CHECKIN_ONLINE_CAPTION}
+- hideKeyboard
+
+- tapOn:
+    id: composer-submit-button
+
+- extendedWaitUntil:
+    visible:
+      text: ${CHECKIN_ONLINE_CAPTION}
+    timeout: 20000
+
+# --- Offline check-in & queue sync flow ---
+- setAirplaneMode: enabled
+
+- tapOn:
+    id: feed-fab-compose
+
+- extendedWaitUntil:
+    visible:
+      id: composer-offline-banner
+    timeout: 10000
+
+- tapOn:
+    id: composer-caption-input
+- inputText: ${CHECKIN_OFFLINE_CAPTION}
+- hideKeyboard
+
+- tapOn:
+    id: composer-submit-button
+
+# Dismiss the native offline confirmation alert if displayed
+- runFlow:
+    when:
+      visible: "OK"
+    commands:
+      - tapOn: "OK"
+
+- extendedWaitUntil:
+    visible:
+      id: offline-queue-banner
+    timeout: 10000
+
+# Restore connectivity and sync queued check-in
+- setAirplaneMode: disabled
+
+- runFlow:
+    when:
+      visible:
+        id: offline-sync-now
+    commands:
+      - tapOn:
+          id: offline-sync-now
+
+- extendedWaitUntil:
+    visible:
+      id: offline-clear-published
+    timeout: 30000
+
+- tapOn:
+    id: offline-clear-published
+
+- assertVisible:
+    text: ${CHECKIN_OFFLINE_CAPTION}

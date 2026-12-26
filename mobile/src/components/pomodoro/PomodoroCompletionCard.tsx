@@ -79,6 +79,7 @@ export function PomodoroCompletionCard({
 
   return (
     <Card
+      testID="pomodoro-completion-card"
       variant="elevated"
       style={{
         gap: spacing.md,
@@ -162,6 +163,7 @@ export function PomodoroCompletionCard({
 
       {feedback && feedbackStyle ? (
         <View
+          testID="pomodoro-completion-feedback"
           style={[
             styles.feedbackBanner,
             {

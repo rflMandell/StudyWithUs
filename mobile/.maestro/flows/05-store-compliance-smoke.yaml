@@ -1,0 +1,86 @@
+appId: com.studywithus.app
+name: "05 - Store Compliance Smoke (Paywall, Legal & Account Deletion)"
+tags:
+  - smoke
+  - compliance
+---
+- runFlow: ../subflows/login.yaml
+
+# Open Settings tab and navigate to Paywall
+- tapOn:
+    id: tab-settings
+- extendedWaitUntil:
+    visible:
+      id: settings-open-paywall-button
+    timeout: 10000
+
+- tapOn:
+    id: settings-open-paywall-button
+
+- extendedWaitUntil:
+    visible:
+      id: paywall-plan-selector
+    timeout: 15000
+
+# Verify both subscription plans and restore/legal affordances
+- assertVisible:
+    id: paywall-plan-monthly
+- assertVisible:
+    id: paywall-plan-annual
+
+- scrollUntilVisible:
+    element:
+      id: paywall-restore-button
+    direction: DOWN
+- assertVisible:
+    id: paywall-restore-button
+
+- scrollUntilVisible:
+    element:
+      id: paywall-terms-button
+    direction: DOWN
+- assertVisible:
+    id: paywall-terms-button
+- assertVisible:
+    id: paywall-privacy-button
+
+# Open Terms modal briefly and close
+- tapOn:
+    id: paywall-terms-button
+- extendedWaitUntil:
+    visible:
+      id: legal-modal-close-button
+    timeout: 10000
+- tapOn:
+    id: legal-modal-close-button
+
+# Close Paywall back to Settings
+- scrollUntilVisible:
+    element:
+      id: paywall-close-button
+    direction: UP
+- tapOn:
+    id: paywall-close-button
+
+# Verify mandatory permanent account deletion UI without deleting
+- extendedWaitUntil:
+    visible:
+      id: settings-subscription-card
+    timeout: 10000
+
+- scrollUntilVisible:
+    element:
+      id: delete-account-button
+    direction: DOWN
+- tapOn:
+    id: delete-account-button
+
+- extendedWaitUntil:
+    visible:
+      id: delete-account-confirm-input
+    timeout: 10000
+
+# Cancel deletion so the E2E account remains intact
+- tapOn: "Cancelar"
+- assertNotVisible:
+    id: delete-account-confirm-input

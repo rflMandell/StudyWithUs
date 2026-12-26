@@ -1,0 +1,36 @@
+# Maestro E2E configuration for StudyWithUs Mobile
+appId: com.studywithus.app
+
+flows:
+  - flows/01-login.yaml
+  - flows/02-navigation.yaml
+  - flows/03-checkin-online-offline.yaml
+  - flows/04-pomodoro.yaml
+  - flows/05-store-compliance-smoke.yaml
+
+tags:
+  - smoke
+  - auth
+  - navigation
+  - checkin
+  - offline
+  - pomodoro
+  - compliance
+
+env:
+  APP_ID: com.studywithus.app
+  MAESTRO_USERNAME: demo@studywithus.com
+  MAESTRO_PASSWORD: StudyWithUs123!
+  DEFAULT_TIMEOUT_MS: "15000"
+  CHECKIN_ONLINE_CAPTION: "Check-in E2E online via Maestro"
+  CHECKIN_OFFLINE_CAPTION: "Check-in E2E offline via Maestro"
+  POMODORO_SUBJECT: "Algoritmos E2E"
+
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-login
+    - 02-navigation
+    - 03-checkin-online-offline
+    - 04-pomodoro
+    - 05-store-compliance-smoke

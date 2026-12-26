@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FileText, X } from 'lucide-react-native';
+import { ExternalLink, FileText, X } from 'lucide-react-native';
 
-import { Card, Text } from '@/components/ui';
+import { Button, Card, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 
 export type LegalPolicyTab = 'terms' | 'privacy' | 'cookies' | 'lgpd';
@@ -21,6 +21,25 @@ const POLICY_TABS: Array<{ id: LegalPolicyTab; label: string }> = [
   { id: 'lgpd', label: 'LGPD' },
 ];
 
+const POLICY_EXTERNAL_URLS: Record<LegalPolicyTab, { url: string; label: string }> = {
+  terms: {
+    url: 'https://studywithus.app/terms',
+    label: 'Abrir Termos no navegador',
+  },
+  privacy: {
+    url: 'https://studywithus.app/privacy',
+    label: 'Abrir Privacidade no navegador',
+  },
+  cookies: {
+    url: 'https://studywithus.app/privacy#storage',
+    label: 'Ver detalhes no navegador',
+  },
+  lgpd: {
+    url: 'https://studywithus.app/account-deletion',
+    label: 'Ver direitos e exclusão de dados',
+  },
+};
+
 const POLICY_CONTENT: Record<
   LegalPolicyTab,
   { title: string; updatedAt: string; paragraphs: string[] }
@@ -32,7 +51,8 @@ const POLICY_CONTENT: Record<
       'Bem-vindo ao StudyWithUs. Ao criar uma conta ou utilizar nosso aplicativo, você concorda em cumprir estes Termos de Uso e todas as leis e regulamentos aplicáveis.',
       'Você é responsável por manter a confidencialidade de suas credenciais de acesso e por todas as atividades realizadas em sua conta. É proibido publicar conteúdo ofensivo, fraudulento, discriminatório ou que viole direitos autorais de terceiros.',
       'A plataforma oferece ferramentas de acompanhamento de estudos, comunidades, rankings, ligas e desafios. Reservamo-nos o direito de suspender ou encerrar contas que violem as regras da comunidade ou tentem manipular pontuações e rankings.',
-      'Você pode desativar temporariamente ou excluir permanentemente sua conta a qualquer momento na tela de Ajustes.',
+      'Assinaturas StudyWithUs Pro (In-App Purchase): os planos mensal e anual são cobrados diretamente na sua conta da App Store ou Google Play na confirmação da compra. A assinatura é renovada automaticamente, salvo cancelamento com pelo menos 24 horas de antecedência ao fim do período vigente. O gerenciamento, cancelamento e pedidos de reembolso seguem as políticas da respectiva loja.',
+      'Você pode desativar temporariamente ou excluir permanentemente sua conta a qualquer momento na tela de Ajustes. Excluir a conta não cancela automaticamente assinaturas ativas na App Store ou Google Play.',
     ],
   },
   privacy: {
@@ -74,7 +94,18 @@ export function LegalPoliciesModal({
   const { colors, radii, spacing } = useTheme();
   const [activeTab, setActiveTab] = useState<LegalPolicyTab>(initialTab);
 
+  useEffect(() => {
+    if (visible) {
+      setActiveTab(initialTab);
+    }
+  }, [visible, initialTab]);
+
   const currentPolicy = POLICY_CONTENT[activeTab];
+  const externalLink = POLICY_EXTERNAL_URLS[activeTab];
+
+  const handleOpenExternalUrl = () => {
+    void Linking.openURL(externalLink.url).catch(() => undefined);
+  };
 
   return (
     <Modal
@@ -175,6 +206,15 @@ export function LegalPoliciesModal({
                 {paragraph}
               </Text>
             ))}
+
+            <Button
+              testID="legal-open-external-url"
+              title={externalLink.label}
+              variant="secondary"
+              fullWidth
+              leftIcon={<ExternalLink size={15} color={colors.textMain} />}
+              onPress={handleOpenExternalUrl}
+            />
           </Card>
         </ScrollView>
       </SafeAreaView>

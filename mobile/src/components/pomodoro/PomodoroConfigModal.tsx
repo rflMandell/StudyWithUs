@@ -137,6 +137,7 @@ export function PomodoroConfigModal({
             <Text variant="h3">Configurar Pomodoro</Text>
           </View>
           <Pressable
+            testID="pomodoro-config-close"
             accessibilityRole="button"
             accessibilityLabel="Fechar configurações do Pomodoro"
             onPress={onClose}

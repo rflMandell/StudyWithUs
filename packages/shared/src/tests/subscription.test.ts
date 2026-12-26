@@ -146,6 +146,16 @@ describe('isSubscriptionInGracePeriod', () => {
     });
     expect(isSubscriptionInGracePeriod(sub, NOW)).toBe(false);
   });
+
+  it('returns false when now is invalid or gracePeriodExpiresAt equals now', () => {
+    const sub = buildSubscription({
+      status: 'PAST_DUE',
+      inGracePeriod: true,
+      gracePeriodExpiresAt: NOW.toISOString(),
+    });
+    expect(isSubscriptionInGracePeriod(sub, NOW)).toBe(false);
+    expect(isSubscriptionInGracePeriod(sub, new Date('invalid'))).toBe(false);
+  });
 });
 
 describe('isSubscriptionPremium', () => {
@@ -281,6 +291,37 @@ describe('isSubscriptionPremium', () => {
       gracePeriodExpiresAt: null,
     });
     expect(isSubscriptionPremium(pastDueNoGrace, NOW)).toBe(false);
+
+    const pastDueInactive = buildSubscription({
+      status: 'PAST_DUE',
+      active: false,
+      premium: false,
+      expiresAt: PAST,
+      inGracePeriod: true,
+      gracePeriodExpiresAt: FUTURE,
+    });
+    expect(isSubscriptionPremium(pastDueInactive, NOW)).toBe(false);
+  });
+
+  it('handles invalid now Date, exact expiresAt === now, and invalid expiresAt string', () => {
+    expect(isSubscriptionPremium(buildSubscription(), new Date('invalid'))).toBe(false);
+    expect(
+      isSubscriptionPremium(buildSubscription({ expiresAt: NOW.toISOString() }), NOW)
+    ).toBe(false);
+    expect(
+      isSubscriptionPremium(buildSubscription({ expiresAt: 'not-a-valid-date' }), NOW)
+    ).toBe(true);
+    expect(
+      isSubscriptionPremium(
+        buildSubscription({
+          expiresAt: 'not-a-valid-date',
+          status: 'ACTIVE',
+          active: false,
+          premium: false,
+        }),
+        NOW
+      )
+    ).toBe(false);
   });
 });
 
@@ -315,6 +356,9 @@ describe('inferBillingPeriodFromProductId', () => {
     expect(inferBillingPeriodFromProductId('studywithus_pro_monthly')).toBe('MONTHLY');
     expect(inferBillingPeriodFromProductId('plan_1_month')).toBe('MONTHLY');
     expect(inferBillingPeriodFromProductId('studywithus_lifetime')).toBe('LIFETIME');
+    expect(inferBillingPeriodFromProductId('  Pro_Annual_Offer  ')).toBe('ANNUAL');
+    expect(inferBillingPeriodFromProductId('  Monthly_vs_Annual  ')).toBe('ANNUAL');
+    expect(inferBillingPeriodFromProductId('  Month_Lifetime_Bundle  ')).toBe('MONTHLY');
     expect(inferBillingPeriodFromProductId('custom_tier')).toBe('UNKNOWN');
     expect(inferBillingPeriodFromProductId('')).toBe('UNKNOWN');
     expect(inferBillingPeriodFromProductId(null)).toBe('UNKNOWN');

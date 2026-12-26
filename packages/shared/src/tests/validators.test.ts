@@ -29,6 +29,19 @@ describe('validators', () => {
       expect(validateEmail('   ').valid).toBe(false);
       expect(validateEmail('not-an-email').valid).toBe(false);
     });
+
+    it('enforces exact 254 vs 255 char boundary and rejects non-string runtime inputs', () => {
+      // '@example.com' is 12 chars -> 242 + 12 = 254 (valid), 243 + 12 = 255 (invalid)
+      expect(isValidEmail(`${'a'.repeat(242)}@example.com`)).toBe(true);
+      expect(isValidEmail(`${'a'.repeat(243)}@example.com`)).toBe(false);
+
+      expect(isValidEmail(null as unknown as string)).toBe(false);
+      expect(isValidEmail(undefined as unknown as string)).toBe(false);
+      expect(isValidEmail(123 as unknown as string)).toBe(false);
+      expect(validateEmail(null as unknown as string).valid).toBe(false);
+      expect(validateEmail(undefined as unknown as string).valid).toBe(false);
+      // Note: validateEmail currently lacks a `typeof email !== 'string'` guard (throws TypeError for numbers) — reported to caller.
+    });
   });
 
   describe('validateUsername', () => {
@@ -36,6 +49,7 @@ describe('validators', () => {
       expect(validateUsername('abc')).toEqual({ valid: true });
       expect(validateUsername('a'.repeat(30))).toEqual({ valid: true });
       expect(validateUsername('rafa_el.123-dev')).toEqual({ valid: true });
+      expect(validateUsername('ana.maria.silva')).toEqual({ valid: true });
     });
 
     it('rejects invalid usernames', () => {
@@ -46,6 +60,9 @@ describe('validators', () => {
       expect(validateUsername('double..dot').valid).toBe(false);
       expect(validateUsername('has space').valid).toBe(false);
       expect(validateUsername('bad@char').valid).toBe(false);
+      expect(validateUsername(null as unknown as string).valid).toBe(false);
+      expect(validateUsername(undefined as unknown as string).valid).toBe(false);
+      expect(validateUsername(42 as unknown as string).valid).toBe(false);
     });
   });
 
@@ -61,6 +78,9 @@ describe('validators', () => {
       expect(validatePassword(`${'a'.repeat(128)}9`).valid).toBe(false);
       expect(validatePassword('onlyletters').valid).toBe(false);
       expect(validatePassword('12345678').valid).toBe(false);
+      expect(validatePassword(null as unknown as string).valid).toBe(false);
+      expect(validatePassword(undefined as unknown as string).valid).toBe(false);
+      expect(validatePassword(12345678 as unknown as string).valid).toBe(false);
     });
   });
 
@@ -69,11 +89,16 @@ describe('validators', () => {
       expect(validateCheckinCaption('')).toEqual({ valid: true });
       expect(validateCheckinCaption('a'.repeat(1000))).toEqual({ valid: true });
       expect(validateCheckinCaption('a'.repeat(50), 50)).toEqual({ valid: true });
+      expect(validateCheckinCaption(`   ${'a'.repeat(1000)}   `)).toEqual({ valid: true });
+      expect(validateCheckinCaption(`  ${'a'.repeat(5)}  `, 5)).toEqual({ valid: true });
     });
 
     it('rejects captions exceeding maxLength', () => {
       expect(validateCheckinCaption('a'.repeat(1001)).valid).toBe(false);
       expect(validateCheckinCaption('hello world', 5).valid).toBe(false);
+      expect(validateCheckinCaption(null as unknown as string).valid).toBe(false);
+      expect(validateCheckinCaption(undefined as unknown as string).valid).toBe(false);
+      expect(validateCheckinCaption(999 as unknown as string).valid).toBe(false);
     });
   });
 
@@ -87,22 +112,31 @@ describe('validators', () => {
       expect(validateCommunityName('  ab  ').valid).toBe(false);
       expect(validateCommunityName('').valid).toBe(false);
       expect(validateCommunityName('a'.repeat(81)).valid).toBe(false);
+      expect(validateCommunityName(null as unknown as string).valid).toBe(false);
+      expect(validateCommunityName(undefined as unknown as string).valid).toBe(false);
+      expect(validateCommunityName(123 as unknown as string).valid).toBe(false);
     });
   });
 
   describe('validateStudyDurationMinutes', () => {
     it('accepts durations between 1 and 1440', () => {
       expect(validateStudyDurationMinutes(1)).toEqual({ valid: true });
+      expect(validateStudyDurationMinutes(1.5)).toEqual({ valid: true });
       expect(validateStudyDurationMinutes(45)).toEqual({ valid: true });
       expect(validateStudyDurationMinutes(1440)).toEqual({ valid: true });
     });
 
     it('rejects invalid durations', () => {
       expect(validateStudyDurationMinutes(0).valid).toBe(false);
+      expect(validateStudyDurationMinutes(0.9).valid).toBe(false);
+      expect(validateStudyDurationMinutes(1440.1).valid).toBe(false);
       expect(validateStudyDurationMinutes(-10).valid).toBe(false);
       expect(validateStudyDurationMinutes(1441).valid).toBe(false);
       expect(validateStudyDurationMinutes(Number.NaN).valid).toBe(false);
       expect(validateStudyDurationMinutes(Number.POSITIVE_INFINITY).valid).toBe(false);
+      expect(validateStudyDurationMinutes(Number.NEGATIVE_INFINITY).valid).toBe(false);
+      expect(validateStudyDurationMinutes('45' as unknown as number).valid).toBe(false);
+      expect(validateStudyDurationMinutes(null as unknown as number).valid).toBe(false);
     });
   });
 
@@ -118,6 +152,9 @@ describe('validators', () => {
       expect(validateName('   ').valid).toBe(false);
       expect(validateName('A').valid).toBe(false);
       expect(validateName('a'.repeat(101)).valid).toBe(false);
+      expect(validateName(null as unknown as string).valid).toBe(false);
+      expect(validateName(undefined as unknown as string).valid).toBe(false);
+      expect(validateName(123 as unknown as string).valid).toBe(false);
     });
   });
 
@@ -133,6 +170,9 @@ describe('validators', () => {
       expect(validateTotpCode('12345').valid).toBe(false);
       expect(validateTotpCode('1234567').valid).toBe(false);
       expect(validateTotpCode('12a456').valid).toBe(false);
+      expect(validateTotpCode(null as unknown as string).valid).toBe(false);
+      expect(validateTotpCode(undefined as unknown as string).valid).toBe(false);
+      expect(validateTotpCode(123456 as unknown as string).valid).toBe(false);
     });
   });
 });

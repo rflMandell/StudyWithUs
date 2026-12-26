@@ -106,6 +106,7 @@ function RootNavigator() {
       <>
         <StatusBar style={resolvedTheme === 'dark' ? 'light' : 'dark'} />
         <View
+          testID="auth-loading-screen"
           style={[
             styles.loadingContainer,
             { backgroundColor: colors.bgMain, gap: spacing.sm },

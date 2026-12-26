@@ -1,0 +1,86 @@
+appId: com.studywithus.app
+name: "02 - Core Tabs, Stack Navigation & Deep Link"
+tags:
+  - smoke
+  - navigation
+---
+- runFlow: ../subflows/login.yaml
+
+# Navigate through all 5 bottom tabs
+- tapOn:
+    id: tab-communities
+- extendedWaitUntil:
+    visible:
+      id: explore-communities-button
+    timeout: 10000
+
+# Open Explore communities screen and go back
+- tapOn:
+    id: explore-communities-button
+- extendedWaitUntil:
+    visible:
+      id: explore-back-button
+    timeout: 10000
+- tapOn:
+    id: explore-back-button
+
+- tapOn:
+    id: tab-gamification
+- extendedWaitUntil:
+    visible:
+      id: open-analytics-button
+    timeout: 10000
+
+- tapOn:
+    id: tab-profile
+- extendedWaitUntil:
+    visible:
+      id: edit-profile-button
+    timeout: 10000
+
+- tapOn:
+    id: tab-settings
+- extendedWaitUntil:
+    visible:
+      id: settings-subscription-card
+    timeout: 10000
+
+- tapOn:
+    id: tab-home
+- extendedWaitUntil:
+    visible:
+      id: feed-list
+    timeout: 10000
+
+# Open Analytics from Home metric pill and go back
+- tapOn:
+    id: metric-analytics-pill
+- extendedWaitUntil:
+    visible:
+      id: analytics-back-button
+    timeout: 10000
+- tapOn:
+    id: analytics-back-button
+
+# Open Notifications from Home header button and go back
+- tapOn:
+    id: notifications-button
+- extendedWaitUntil:
+    visible:
+      id: notifications-back-button
+    timeout: 10000
+- tapOn:
+    id: notifications-back-button
+
+# Verify deep link directly to Pomodoro
+- openLink: studywithus://pomodoro
+- extendedWaitUntil:
+    visible:
+      id: pomodoro-primary-action
+    timeout: 15000
+- tapOn:
+    id: pomodoro-back-button
+- extendedWaitUntil:
+    visible:
+      id: feed-list
+    timeout: 10000

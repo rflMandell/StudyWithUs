@@ -249,6 +249,7 @@ describe('createApiClient', () => {
       '/auth/refresh',
       '/auth/logout',
       '/auth/oauth/google',
+      '/auth/oauth/apple',
     ];
 
     const postSpy = vi.spyOn(axios, 'post');
@@ -346,5 +347,157 @@ describe('createApiClient', () => {
     expect(await storage.getAccessToken()).toBeNull();
     expect(await storage.getRefreshToken()).toBeNull();
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('guards against infinite 401 refresh loops when retried request also returns 401', async () => {
+    const storage = createMemoryTokenStorage({
+      accessToken: 'expired-access',
+      refreshToken: 'valid-refresh',
+    });
+    const onUnauthorized = vi.fn();
+
+    const postSpy = vi.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: {
+        accessToken: 'new-access',
+        refreshToken: 'new-refresh',
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        userId: 'u1',
+        username: 'student',
+        email: 's@example.com',
+        name: 'Student',
+      },
+    });
+
+    const client = createApiClient({
+      baseURL: 'https://api.example.com/api/v1',
+      deviceId: 'test-device',
+      tokenStorage: storage,
+      onUnauthorized,
+    });
+
+    let attempts = 0;
+    client.defaults.adapter = async (cfg) => {
+      attempts += 1;
+      throw makeAxiosError(cfg, 401);
+    };
+
+    await expect(client.get('/users/me')).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+
+    expect(attempts).toBe(2);
+    expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('passes through 403, 500, and network errors without refresh or onUnauthorized', async () => {
+    const storage = createMemoryTokenStorage({
+      accessToken: 'valid-access',
+      refreshToken: 'valid-refresh',
+    });
+    const onUnauthorized = vi.fn();
+    const postSpy = vi.spyOn(axios, 'post');
+
+    const client = createApiClient({
+      baseURL: 'https://api.example.com/api/v1',
+      deviceId: 'test-device',
+      tokenStorage: storage,
+      onUnauthorized,
+    });
+
+    client.defaults.adapter = async (cfg) => {
+      if (cfg.url === '/forbidden') {
+        throw makeAxiosError(cfg, 403);
+      }
+      if (cfg.url === '/server-error') {
+        throw makeAxiosError(cfg, 500);
+      }
+      throw new AxiosError('Network Error', 'ERR_NETWORK', cfg);
+    };
+
+    await expect(client.get('/forbidden')).rejects.toMatchObject({ response: { status: 403 } });
+    await expect(client.get('/server-error')).rejects.toMatchObject({ response: { status: 500 } });
+    const networkErr = await client.get('/offline').catch((err: unknown) => err as AxiosError);
+    expect(networkErr).toBeInstanceOf(AxiosError);
+    expect((networkErr as AxiosError).code).toBe('ERR_NETWORK');
+    expect((networkErr as AxiosError).response).toBeUndefined();
+
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(await storage.getAccessToken()).toBe('valid-access');
+  });
+
+  it('replaces invalid incoming X-Trace-Id with a generated trace id', async () => {
+    const traceIdGenerator = vi.fn(() => 'generated-fallback-trace');
+    const client = createApiClient({
+      baseURL: 'https://api.example.com/api/v1',
+      deviceId: 'test-device',
+      tokenStorage: createMemoryTokenStorage(),
+      traceIdGenerator,
+    });
+
+    const seenTraceIds: Array<string | undefined> = [];
+    client.defaults.adapter = async (cfg) => {
+      seenTraceIds.push(readHeader(cfg.headers, API_HEADERS.TRACE_ID));
+      return makeResponse(cfg, 200, { ok: true });
+    };
+
+    await client.get('/feed', { headers: { 'X-Trace-Id': 'bad trace with spaces!' } });
+    await client.get('/feed', { headers: { 'x-trace-id': 'x'.repeat(129) } });
+    await client.get('/feed', { headers: { 'X-Trace-Id': '   ' } });
+
+    expect(seenTraceIds).toEqual([
+      'generated-fallback-trace',
+      'generated-fallback-trace',
+      'generated-fallback-trace',
+    ]);
+    expect(traceIdGenerator).toHaveBeenCalledTimes(3);
+  });
+
+  it('replaces lowercase authorization header case-insensitively without duplicate keys', async () => {
+    const client = createApiClient({
+      baseURL: 'https://api.example.com/api/v1',
+      deviceId: 'test-device',
+      tokenStorage: createMemoryTokenStorage({ accessToken: 'new-bearer', refreshToken: 'r1' }),
+    });
+
+    let capturedHeaders: InternalAxiosRequestConfig['headers'];
+    client.defaults.adapter = async (cfg) => {
+      capturedHeaders = cfg.headers;
+      return makeResponse(cfg, 200, { ok: true });
+    };
+
+    await client.get('/users/me', {
+      headers: { authorization: 'Bearer stale-token' },
+    });
+
+    expect(readHeader(capturedHeaders, API_HEADERS.AUTHORIZATION)).toBe('Bearer new-bearer');
+    if (capturedHeaders && typeof (capturedHeaders as AxiosHeaders).toJSON === 'function') {
+      const json = (capturedHeaders as AxiosHeaders).toJSON();
+      const authKeys = Object.keys(json).filter((k) => k.toLowerCase() === 'authorization');
+      expect(authKeys).toHaveLength(1);
+    } else if (capturedHeaders) {
+      const authKeys = Object.keys(capturedHeaders).filter(
+        (k) => k.toLowerCase() === 'authorization'
+      );
+      expect(authKeys).toEqual(['Authorization']);
+    }
+  });
+});
+
+describe('createMemoryTokenStorage', () => {
+  it('initializes empty by default and supports setTokens and clearTokens', async () => {
+    const storage = createMemoryTokenStorage();
+    expect(await storage.getAccessToken()).toBeNull();
+    expect(await storage.getRefreshToken()).toBeNull();
+
+    await storage.setTokens('access-1', 'refresh-1');
+    expect(await storage.getAccessToken()).toBe('access-1');
+    expect(await storage.getRefreshToken()).toBe('refresh-1');
+
+    await storage.clearTokens();
+    expect(await storage.getAccessToken()).toBeNull();
+    expect(await storage.getRefreshToken()).toBeNull();
   });
 });

@@ -73,6 +73,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
+      testID="login-screen"
       style={[styles.flex, { backgroundColor: colors.bgMain }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
@@ -179,6 +180,7 @@ export default function LoginScreen() {
 
           {requiresTotp ? (
             <Card
+              testID="login-totp-card"
               variant="secondary"
               style={{
                 backgroundColor: colors.primaryLight,

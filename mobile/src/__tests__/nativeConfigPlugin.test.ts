@@ -252,15 +252,16 @@ class MainApplication : Application(), ReactApplication {
   });
 
   describe('copyIosNativeFiles', () => {
-    it('copies all bridge and widget extension files with expected app group and deep links', () => {
+    it('copies all bridge, widget extension, and privacy manifest files with expected app group and deep links', () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swu-ios-plugin-'));
       try {
         const copied = plugin.copyIosNativeFiles(MOBILE_ROOT, tempDir, 'StudyWithUs');
         expect(copied.length).toBe(
-          EXPECTED_IOS_BRIDGE_FILES.length + EXPECTED_IOS_WIDGET_FILES.length,
+          EXPECTED_IOS_BRIDGE_FILES.length + EXPECTED_IOS_WIDGET_FILES.length + 2,
         );
 
-        const bridgeDir = path.join(tempDir, 'StudyWithUs', 'StudyWithUsNative');
+        const appDir = path.join(tempDir, 'StudyWithUs');
+        const bridgeDir = path.join(appDir, 'StudyWithUsNative');
         const widgetDir = path.join(tempDir, 'StudyWithUsWidgets');
 
         const allContents: string[] = [];
@@ -274,6 +275,18 @@ class MainApplication : Application(), ReactApplication {
           expect(fs.existsSync(fullPath)).toBe(true);
           allContents.push(fs.readFileSync(fullPath, 'utf8'));
         }
+
+        const appPrivacyPath = path.join(appDir, 'PrivacyInfo.xcprivacy');
+        const widgetPrivacyPath = path.join(widgetDir, 'PrivacyInfo.xcprivacy');
+        expect(fs.existsSync(appPrivacyPath)).toBe(true);
+        expect(fs.existsSync(widgetPrivacyPath)).toBe(true);
+
+        const appPrivacyContent = fs.readFileSync(appPrivacyPath, 'utf8');
+        const widgetPrivacyContent = fs.readFileSync(widgetPrivacyPath, 'utf8');
+        expect(appPrivacyContent).toContain('NSPrivacyTracking');
+        expect(appPrivacyContent).toContain('1C8F.1');
+        expect(widgetPrivacyContent).toContain('NSPrivacyTracking');
+        expect(widgetPrivacyContent).toContain('1C8F.1');
 
         const combined = allContents.join('\n');
         expect(combined).toContain('group.com.studywithus.app');

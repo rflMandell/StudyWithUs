@@ -1,0 +1,87 @@
+appId: com.studywithus.app
+name: "04 - Pomodoro Timer & One-Tap Check-in"
+tags:
+  - pomodoro
+  - checkin
+env:
+  POMODORO_SUBJECT: "Algoritmos E2E"
+---
+- runFlow: ../subflows/login.yaml
+
+# Open Pomodoro from Home metric pill
+- tapOn:
+    id: metric-pomodoro-pill
+- extendedWaitUntil:
+    visible:
+      id: pomodoro-primary-action
+    timeout: 10000
+
+# Open config modal, choose preset and save
+- tapOn:
+    id: pomodoro-open-config
+- extendedWaitUntil:
+    visible:
+      id: pomodoro-preset-sprint
+    timeout: 10000
+
+- tapOn:
+    id: pomodoro-preset-sprint
+- tapOn:
+    id: pomodoro-config-save
+
+# Fill subject and select independent session
+- scrollUntilVisible:
+    element:
+      id: pomodoro-subject-input
+    direction: DOWN
+- tapOn:
+    id: pomodoro-subject-input
+- eraseText: 100
+- inputText: ${POMODORO_SUBJECT}
+- hideKeyboard
+
+- scrollUntilVisible:
+    element:
+      id: pomodoro-primary-action
+    direction: UP
+
+# Start, pause, and resume timer
+- tapOn:
+    id: pomodoro-primary-action
+- assertVisible: "Pausar"
+
+- tapOn:
+    id: pomodoro-primary-action
+- assertVisible: "Retomar"
+
+- tapOn:
+    id: pomodoro-primary-action
+- assertVisible: "Pausar"
+
+# Finish-early button appears after 60s of focus elapsed
+- extendedWaitUntil:
+    visible:
+      id: pomodoro-finish-early-button
+    timeout: 70000
+
+- tapOn:
+    id: pomodoro-finish-early-button
+
+# Assert completion card and convert session to check-in in 1 tap
+- extendedWaitUntil:
+    visible:
+      id: pomodoro-completion-card
+    timeout: 10000
+
+- scrollUntilVisible:
+    element:
+      id: pomodoro-one-tap-checkin
+    direction: DOWN
+
+- tapOn:
+    id: pomodoro-one-tap-checkin
+
+- extendedWaitUntil:
+    visible:
+      id: pomodoro-completion-feedback
+    timeout: 20000

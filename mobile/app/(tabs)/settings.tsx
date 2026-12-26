@@ -29,15 +29,18 @@ import { SubscriptionSettingsCard } from '@/components/subscription';
 import { Badge, Button, Card, Input, ScreenContainer, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useBiometric } from '@/context/BiometricContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import { extractApiError, isTwoFactorRole } from '@/services/authService';
 import {
   getNotificationPreferences,
   updateNotificationPreferences,
 } from '@/services/notificationService';
+import { cancelAllStudyReminders } from '@/services/studyReminderService';
 import {
   changeAccountPassword,
   updateAccountPrivacy,
 } from '@/services/userAccountService';
+import { appStorage } from '@/storage/localStorage';
 import { useTheme, type ThemeMode } from '@/theme';
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
@@ -117,6 +120,7 @@ const NOTIFICATION_PREF_ITEMS: Array<{
 export default function SettingsScreen() {
   const router = useRouter();
   const { user, logout, refreshUser } = useAuth();
+  const { isPremium, openManageSubscription } = useSubscription();
   const {
     capability,
     isEnabled,
@@ -922,7 +926,17 @@ export default function SettingsScreen() {
       </Card>
 
       {/* Account Lifecycle (Deactivate + Delete Permanently) */}
-      <AccountLifecycleCard onAccountEnded={logout} />
+      <AccountLifecycleCard
+        onAccountEnded={logout}
+        isPremium={isPremium}
+        onManageSubscription={() => {
+          void openManageSubscription();
+        }}
+        onClearLocalData={async () => {
+          await cancelAllStudyReminders().catch(() => undefined);
+          appStorage.clearAll();
+        }}
+      />
 
       <LegalPoliciesModal
         visible={legalModalVisible}

@@ -65,11 +65,19 @@ interface StudyWithUsNativeModule {
   startPomodoroLiveActivity?: (
     payload: LiveActivityPayload
   ) => Promise<string | null | undefined | RawStartLiveActivityResponse>;
+  startLiveActivity?: (
+    payload: LiveActivityPayload
+  ) => Promise<string | null | undefined | RawStartLiveActivityResponse>;
   updatePomodoroLiveActivity?: (
     activityId: string | null,
     payload: LiveActivityPayload
   ) => Promise<boolean | void>;
+  updateLiveActivity?: (
+    activityId: string | null,
+    payload: LiveActivityPayload
+  ) => Promise<boolean | void>;
   stopPomodoroLiveActivity?: (activityId: string | null) => Promise<boolean | void>;
+  endLiveActivity?: (activityId: string | null) => Promise<boolean | void>;
   startAndroidForegroundTimer?: (
     payload: AndroidForegroundTimerPayload
   ) => Promise<boolean | void>;
@@ -78,6 +86,7 @@ interface StudyWithUsNativeModule {
   ) => Promise<boolean | void>;
   stopAndroidForegroundTimer?: () => Promise<boolean | void>;
   syncWidgetSnapshot?: (jsonPayload: string) => Promise<boolean | void>;
+  syncWidgetData?: (jsonPayload: string) => Promise<boolean | void>;
   reloadWidgets?: () => Promise<boolean | void>;
 }
 
@@ -104,11 +113,17 @@ export async function startPomodoroLiveActivity(
     return { supported: false, activityId: null };
   }
   const bridge = getNativeModule();
-  if (!bridge || typeof bridge.startPomodoroLiveActivity !== 'function') {
+  const startFn =
+    typeof bridge?.startPomodoroLiveActivity === 'function'
+      ? bridge.startPomodoroLiveActivity
+      : typeof bridge?.startLiveActivity === 'function'
+        ? bridge.startLiveActivity
+        : null;
+  if (!bridge || !startFn) {
     return { supported: false, activityId: null };
   }
   try {
-    const result = await bridge.startPomodoroLiveActivity(payload);
+    const result = await startFn.call(bridge, payload);
     if (typeof result === 'string') {
       const trimmed = result.trim();
       return {
@@ -137,11 +152,17 @@ export async function updatePomodoroLiveActivity(
     return false;
   }
   const bridge = getNativeModule();
-  if (!bridge || typeof bridge.updatePomodoroLiveActivity !== 'function') {
+  const updateFn =
+    typeof bridge?.updatePomodoroLiveActivity === 'function'
+      ? bridge.updatePomodoroLiveActivity
+      : typeof bridge?.updateLiveActivity === 'function'
+        ? bridge.updateLiveActivity
+        : null;
+  if (!bridge || !updateFn) {
     return false;
   }
   try {
-    const result = await bridge.updatePomodoroLiveActivity(activityId, payload);
+    const result = await updateFn.call(bridge, activityId, payload);
     return result !== false;
   } catch {
     return false;
@@ -155,11 +176,17 @@ export async function stopPomodoroLiveActivity(
     return false;
   }
   const bridge = getNativeModule();
-  if (!bridge || typeof bridge.stopPomodoroLiveActivity !== 'function') {
+  const stopFn =
+    typeof bridge?.stopPomodoroLiveActivity === 'function'
+      ? bridge.stopPomodoroLiveActivity
+      : typeof bridge?.endLiveActivity === 'function'
+        ? bridge.endLiveActivity
+        : null;
+  if (!bridge || !stopFn) {
     return false;
   }
   try {
-    const result = await bridge.stopPomodoroLiveActivity(activityId ?? null);
+    const result = await stopFn.call(bridge, activityId ?? null);
     return result !== false;
   } catch {
     return false;
@@ -220,11 +247,17 @@ export async function stopAndroidForegroundTimer(): Promise<boolean> {
 
 export async function syncNativeWidgetSnapshot(jsonPayload: string): Promise<boolean> {
   const bridge = getNativeModule();
-  if (!bridge || typeof bridge.syncWidgetSnapshot !== 'function') {
+  const syncFn =
+    typeof bridge?.syncWidgetSnapshot === 'function'
+      ? bridge.syncWidgetSnapshot
+      : typeof bridge?.syncWidgetData === 'function'
+        ? bridge.syncWidgetData
+        : null;
+  if (!bridge || !syncFn) {
     return false;
   }
   try {
-    const result = await bridge.syncWidgetSnapshot(jsonPayload);
+    const result = await syncFn.call(bridge, jsonPayload);
     return result !== false;
   } catch {
     return false;

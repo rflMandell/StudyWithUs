@@ -10,7 +10,13 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint app src",
-    "test": "jest --watchAll=false"
+    "test": "jest --watchAll=false",
+    "test:coverage": "jest --watchAll=false --coverage",
+    "eas-build-post-install": "npm run build:shared --prefix ..",
+    "e2e:maestro": "bash ../scripts/run-maestro-e2e.sh",
+    "e2e:maestro:ios": "bash ../scripts/run-maestro-e2e.sh ios",
+    "e2e:maestro:android": "bash ../scripts/run-maestro-e2e.sh android",
+    "verify:release": "npx expo config --json > /dev/null && npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.2.3",

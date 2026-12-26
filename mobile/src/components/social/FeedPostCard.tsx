@@ -57,7 +57,10 @@ export function FeedPostCard({
         : 'warning';
 
   return (
-    <Card style={{ padding: spacing.md, gap: spacing.sm }}>
+    <Card
+      testID={`feed-post-card-${item.id}`}
+      style={{ padding: spacing.md, gap: spacing.sm }}
+    >
       <View style={[styles.header, { gap: spacing.sm }]}>
         <Pressable
           accessibilityRole="button"
@@ -129,11 +132,13 @@ export function FeedPostCard({
       {offlineStatus ? (
         <View style={[styles.offlineRow, { gap: spacing.sm }]}>
           <Badge
+            testID={`feed-post-offline-status-${item.id}`}
             label={OFFLINE_STATUS_LABELS[offlineStatus] ?? offlineStatus}
             variant={offlineVariant}
           />
           {offlineStatus === 'failed' && onRetryOffline ? (
             <Pressable
+              testID={`feed-post-offline-retry-${item.id}`}
               accessibilityRole="button"
               onPress={onRetryOffline}
               style={[
@@ -162,6 +167,7 @@ export function FeedPostCard({
 
       {item.caption ? (
         <Pressable
+          testID={`feed-post-open-${item.id}`}
           accessibilityRole="button"
           disabled={!onPressPost}
           onPress={() => onPressPost?.(item.id)}

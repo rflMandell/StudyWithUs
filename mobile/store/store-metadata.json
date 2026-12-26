@@ -1,0 +1,80 @@
+{
+  "bundleId": "com.studywithus.app",
+  "version": "1.0.0",
+  "category": {
+    "ios": "EDUCATION",
+    "iosSecondary": "PRODUCTIVITY",
+    "android": "EDUCATION"
+  },
+  "ageRating": {
+    "ios": "4+",
+    "android": "Everyone",
+    "notes": "Conteúdo gerado por usuários com moderação e denúncia in-app."
+  },
+  "urls": {
+    "termsOfUse": "https://studywithus.app/terms",
+    "privacyPolicy": "https://studywithus.app/privacy",
+    "accountDeletion": "https://studywithus.app/account-deletion",
+    "support": "https://studywithus.app/support",
+    "marketing": "https://studywithus.app"
+  },
+  "locales": {
+    "pt-BR": {
+      "name": "StudyWithUs",
+      "subtitle": "Estude em grupo e evolua",
+      "shortDescription": "Check-ins de estudo, comunidades, timer Pomodoro e ligas competitivas.",
+      "fullDescription": "Transforme sua rotina de estudos com o StudyWithUs — a plataforma colaborativa criada para estudantes universitários, vestibulandos e concurseiros.\n\nPrincipais recursos:\n- Check-ins rápidos com câmera nativa, galeria e fila offline resiliente;\n- Comunidades de estudo com rankings semanais, desafios e moderação;\n- Ligas competitivas, ofensivas (streaks), XP, níveis e emblemas;\n- Timer Pomodoro nativo com Live Activities (iOS) e serviço em segundo plano (Android);\n- Lembretes locais inteligentes e widgets na tela inicial;\n- Analytics detalhados de frequência e distribuição por matéria.\n\nEstude com constância e evolua todos os dias.",
+      "keywords": "estudo,pomodoro,concurso,vestibular,universidade,habitos,foco,streak,comunidade,produtividade",
+      "releaseNotes": "Lançamento oficial 1.0.0 com check-ins offline, comunidades, ligas semanais, Pomodoro nativo, widgets, biometria e StudyWithUs Pro."
+    },
+    "en-US": {
+      "name": "StudyWithUs",
+      "subtitle": "Study together and stay focused",
+      "shortDescription": "Study check-ins, communities, Pomodoro timer, streaks, and weekly leagues.",
+      "fullDescription": "Build a consistent study routine with StudyWithUs — the collaborative platform designed for students and lifelong learners.\n\nKey features:\n- Fast study check-ins with native camera, gallery, and offline sync queue;\n- Study communities with rankings, challenges, and moderation tools;\n- Weekly leagues, streaks, XP, levels, and collectible badges;\n- Native Pomodoro timer with iOS Live Activities and Android foreground notification;\n- Smart local reminders and home screen widgets;\n- Study analytics with daily heatmaps and subject breakdowns.\n\nStay accountable and progress every day.",
+      "keywords": "study,pomodoro,focus,habits,streaks,community,students,exam,productivity,tracker",
+      "releaseNotes": "Initial 1.0.0 release featuring offline check-ins, communities, weekly leagues, native Pomodoro, widgets, biometrics, and StudyWithUs Pro."
+    }
+  },
+  "screenshots": {
+    "ios": [
+      {
+        "device": "iPhone 6.9\" / 6.7\"",
+        "resolution": "1320x2868 or 1290x2796",
+        "required": true,
+        "count": "4-8"
+      },
+      {
+        "device": "iPhone 6.5\"",
+        "resolution": "1284x2778",
+        "required": true,
+        "count": "4-8"
+      },
+      {
+        "device": "iPad 13\" / 12.9\"",
+        "resolution": "2064x2752 or 2048x2732",
+        "required": true,
+        "note": "Obrigatorio enquanto ios.supportsTablet for true em mobile/app.json."
+      }
+    ],
+    "android": [
+      {
+        "device": "Phone",
+        "resolution": "1080x1920 or 1080x2400",
+        "required": true,
+        "count": "4-8"
+      },
+      {
+        "device": "Feature Graphic",
+        "resolution": "1024x500",
+        "required": true,
+        "assetPath": "mobile/store/assets/feature-graphic.png"
+      },
+      {
+        "device": "Tablet (7\" / 10\")",
+        "resolution": "1200x1920+",
+        "required": false
+      }
+    ]
+  }
+}

@@ -38,5 +38,30 @@ describe('cosmetics', () => {
     expect(getAvatarBorderColor('')).toBe(DEFAULT_AVATAR_BORDER_COLOR);
     expect(getAvatarBorderColor('BORDER_UNKNOWN')).toBe(DEFAULT_AVATAR_BORDER_COLOR);
     expect(getAvatarBorderColor('toString')).toBe(DEFAULT_AVATAR_BORDER_COLOR);
+    expect(getAvatarBorderColor('BORDER_NONE')).toBe(DEFAULT_AVATAR_BORDER_COLOR);
+  });
+
+  it('maintains catalog integrity with unique codes and matching hex border colors', () => {
+    const codes = LEVEL_COSMETIC_CATALOG.map((item) => item.code);
+    expect(new Set(codes).size).toBe(codes.length);
+
+    const hexPattern = /^#[0-9a-f]{6}$/i;
+    for (const [code, color] of Object.entries(AVATAR_BORDER_COLORS)) {
+      expect(color).toMatch(hexPattern);
+      expect(getAvatarBorderColor(code)).toBe(color);
+    }
+
+    const avatarBorders = LEVEL_COSMETIC_CATALOG.filter((item) => item.type === 'AVATAR_BORDER');
+    expect(avatarBorders.some((item) => item.code === 'BORDER_NONE')).toBe(true);
+    for (const item of avatarBorders) {
+      if (item.code === 'BORDER_NONE') {
+        expect(getAvatarBorderColor(item.code)).toBe(DEFAULT_AVATAR_BORDER_COLOR);
+      } else {
+        expect(Object.prototype.hasOwnProperty.call(AVATAR_BORDER_COLORS, item.code)).toBe(true);
+        expect(AVATAR_BORDER_COLORS[item.code as keyof typeof AVATAR_BORDER_COLORS]).toMatch(
+          hexPattern
+        );
+      }
+    }
   });
 });

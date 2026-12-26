@@ -242,6 +242,7 @@ export default function PomodoroScreen() {
           ]}
         >
           <Pressable
+            testID="pomodoro-back-button"
             accessibilityRole="button"
             accessibilityLabel="Voltar"
             onPress={handleBack}
@@ -459,6 +460,7 @@ export default function PomodoroScreen() {
                 contentContainerStyle={{ gap: spacing.sm, paddingVertical: 2 }}
               >
                 <Pressable
+                  testID="pomodoro-community-independent"
                   accessibilityRole="radio"
                   accessibilityState={{ selected: state.communityId === null }}
                   onPress={() => setCommunity(null, null)}
@@ -496,6 +498,7 @@ export default function PomodoroScreen() {
                   return (
                     <Pressable
                       key={community.id}
+                      testID={`pomodoro-community-${community.id}`}
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
                       onPress={() => setCommunity(community.id, community.name)}

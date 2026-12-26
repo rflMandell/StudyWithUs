@@ -1,0 +1,155 @@
+{
+  "bundleId": "com.studywithus.app",
+  "tracking": false,
+  "trackingDomains": [],
+  "encryption": {
+    "usesNonExemptEncryption": false,
+    "justification": "Apenas HTTPS/TLS padrão e Keychain/Keystore nativos do sistema operacional."
+  },
+  "requiredReasonApis": [
+    {
+      "category": "NSPrivacyAccessedAPICategoryUserDefaults",
+      "reasons": ["CA92.1", "1C8F.1"],
+      "usage": "Preferências internas e compartilhamento de snapshot com a extensão WidgetKit via App Group group.com.studywithus.app."
+    },
+    {
+      "category": "NSPrivacyAccessedAPICategoryFileTimestamp",
+      "reasons": ["C617.1", "0A2A.1", "3B52.1"],
+      "usage": "Gerenciamento de arquivos de mídia offline e cache local via expo-file-system e React Native."
+    },
+    {
+      "category": "NSPrivacyAccessedAPICategoryDiskSpace",
+      "reasons": ["E174.1", "85F4.1"],
+      "usage": "Armazenamento local SQLite e verificação de espaço antes de salvar mídias offline."
+    },
+    {
+      "category": "NSPrivacyAccessedAPICategorySystemBootTime",
+      "reasons": ["35F9.1"],
+      "usage": "Cálculo preciso de intervalos de animação e timer nativo."
+    }
+  ],
+  "dataTypes": [
+    {
+      "id": "email",
+      "appStoreType": "NSPrivacyCollectedDataTypeEmailAddress",
+      "googlePlayCategory": "Personal info / Email address",
+      "collected": true,
+      "linkedToUser": true,
+      "tracking": false,
+      "sharedWithThirdParties": false,
+      "purposes": ["App Functionality"]
+    },
+    {
+      "id": "name",
+      "appStoreType": "NSPrivacyCollectedDataTypeName",
+      "googlePlayCategory": "Personal info / Name",
+      "collected": true,
+      "linkedToUser": true,
+      "tracking": false,
+      "sharedWithThirdParties": false,
+      "purposes": ["App Functionality"]
+    },
+    {
+      "id": "userId",
+      "appStoreType": "NSPrivacyCollectedDataTypeUserID",
+      "googlePlayCategory": "Personal info / User IDs",
+      "collected": true,
+      "linkedToUser": true,
+      "tracking": false,
+      "sharedWithThirdParties": true,
+      "thirdParties": ["RevenueCat", "Firebase Cloud Messaging / APNs"],
+      "purposes": ["App Functionality"]
+    },
+    {
+      "id": "photos",
+      "appStoreType": "NSPrivacyCollectedDataTypePhotosorVideos",
+      "googlePlayCategory": "Photos and videos / Photos",
+      "collected": true,
+      "linkedToUser": true,
+      "tracking": false,
+      "sharedWithThirdParties": false,
+      "purposes": ["App Functionality"]
+    },
+    {
+      "id": "userContent",
+      "appStoreType": "NSPrivacyCollectedDataTypeOtherUserContent",
+      "googlePlayCategory": "App info and performance / User-generated content",
+      "collected": true,
+      "linkedToUser": true,
+      "tracking": false,
+      "sharedWithThirdParties": false,
+      "purposes": ["App Functionality"]
+    },
+    {
+      "id": "purchases",
+      "appStoreType": "NSPrivacyCollectedDataTypePurchaseHistory",
+      "googlePlayCategory": "Financial info / Purchase history",
+      "collected": true,
+      "linkedToUser": true,
+      "tracking": false,
+      "sharedWithThirdParties": true,
+      "thirdParties": ["RevenueCat", "Apple App Store", "Google Play"],
+      "purposes": ["App Functionality"]
+    },
+    {
+      "id": "productInteraction",
+      "appStoreType": "NSPrivacyCollectedDataTypeProductInteraction",
+      "googlePlayCategory": "App activity / App interactions",
+      "collected": true,
+      "linkedToUser": true,
+      "tracking": false,
+      "sharedWithThirdParties": false,
+      "purposes": ["App Functionality"]
+    }
+  ],
+  "googlePlayDataSafety": {
+    "dataEncryptedInTransit": true,
+    "usersCanRequestDataDeletion": true,
+    "accountDeletionUrl": "https://studywithus.app/account-deletion",
+    "inAppAccountDeletion": true,
+    "foregroundServiceSpecialUse": {
+      "subtype": "pomodoro_study_timer",
+      "justification": "Mantém uma notificação contínua visível pelo usuário durante sessões ativas de estudo Pomodoro com contagem regressiva em tempo real e retorno rápido ao app."
+    }
+  },
+  "permissionsAudit": {
+    "ios": {
+      "NSCameraUsageDescription": "Permitir que o StudyWithUs acesse sua câmera para registrar check-ins de estudo.",
+      "NSPhotoLibraryUsageDescription": "Permitir que o StudyWithUs acesse sua galeria para anexar fotos nos check-ins e foto de perfil.",
+      "NSFaceIDUsageDescription": "Permitir que o StudyWithUs use o Face ID para proteger e desbloquear sua conta.",
+      "NSMicrophoneUsageDescription": "Desabilitada explicitamente (microphonePermission: false)."
+    },
+    "android": {
+      "required": [
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        "android.permission.USE_BIOMETRIC",
+        "com.android.vending.BILLING"
+      ],
+      "removedOrDisabled": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.RECORD_AUDIO"
+      ]
+    }
+  },
+  "storeGuidelinesMatrix": {
+    "appleIap_3_1_1_and_3_1_2": {
+      "status": "compliant",
+      "notes": "Assinaturas via RevenueCat (StoreKit 2), botão Restaurar Compras, aviso de renovação automática e links legais presentes no Paywall."
+    },
+    "appleSignIn_4_8": {
+      "status": "compliant",
+      "notes": "Sign in with Apple disponível junto ao Google Sign-In em Login e Registro com usesAppleSignIn=true."
+    },
+    "accountDeletion_5_1_1_v": {
+      "status": "compliant_with_backend_followup",
+      "notes": "Exclusão permanente e aviso para assinantes ativos disponíveis em Ajustes, com limpeza de cache local. Follow-up recomendado no backend: revogar tokens de autorização da Apple via /auth/revoke ao excluir conta vinculada ao Sign in with Apple."
+    },
+    "ugc_1_2": {
+      "status": "partial_followup",
+      "notes": "Denúncia de conteúdo/usuário implementada (ReportContentModal). Follow-up recomendado antes da revisão pública: adicionar bloqueio direto de usuários abusivos e aceite explícito dos termos no cadastro."
+    }
+  }
+}

@@ -1,0 +1,191 @@
+name: Mobile CI/CD
+
+on:
+  pull_request:
+    branches: [main, master, codding]
+    paths:
+      - 'mobile/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mobile-ci.yml'
+  push:
+    branches: [main, master, codding]
+    paths:
+      - 'mobile/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mobile-ci.yml'
+    tags:
+      - 'mobile-v*'
+  workflow_dispatch:
+    inputs:
+      eas_profile:
+        description: 'EAS build profile to run'
+        required: true
+        type: choice
+        default: 'none'
+        options:
+          - 'none'
+          - 'preview'
+          - 'production'
+      platform:
+        description: 'Target platform for EAS build'
+        required: true
+        type: choice
+        default: 'all'
+        options:
+          - 'all'
+          - 'ios'
+          - 'android'
+      auto_submit:
+        description: 'Auto-submit to stores (production profile only)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-quality:
+    name: Mobile — Quality, Tests & Compliance (Node 20)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build:shared
+
+      - name: Typecheck shared package
+        run: npm run typecheck --workspace=@studywithus/shared
+
+      - name: Lint shared package
+        run: npm run lint --workspace=@studywithus/shared
+
+      - name: Test shared package
+        run: npm run test --workspace=@studywithus/shared
+
+      - name: Typecheck mobile
+        run: npm run typecheck --workspace=studywithus-mobile
+
+      - name: Lint mobile
+        run: npm run lint --workspace=studywithus-mobile
+
+      - name: Test mobile with coverage
+        run: npm run test --workspace=studywithus-mobile -- --ci --coverage
+
+      - name: Validate EAS and Expo configuration
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('mobile/eas.json', 'utf8'));"
+          (cd mobile && npx expo config --json > /dev/null)
+
+      - name: Validate mobile shell scripts
+        run: bash -n scripts/run-maestro-e2e.sh scripts/mobile-smoke-test.sh
+
+      - name: Upload mobile coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-coverage
+          path: mobile/coverage
+          if-no-files-found: warn
+
+  eas-build-and-submit:
+    name: Mobile — EAS Build & Submit
+    runs-on: ubuntu-latest
+    needs: [mobile-quality]
+    if: (github.event_name == 'workflow_dispatch' && inputs.eas_profile != 'none') || startsWith(github.ref, 'refs/tags/mobile-v')
+
+    steps:
+      - name: Verify EXPO_TOKEN secret is configured
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "${EXPO_TOKEN}" ]; then
+            echo "::error::Missing required repository secret EXPO_TOKEN for EAS builds." >&2
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies and build shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Setup Expo & EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Run EAS build
+        working-directory: ./mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GITHUB_REF: ${{ github.ref }}
+          INPUT_EAS_PROFILE: ${{ inputs.eas_profile }}
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_AUTO_SUBMIT: ${{ inputs.auto_submit }}
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_REF}" == refs/tags/mobile-v* ]]; then
+            PROFILE="production"
+            PLATFORM="all"
+            AUTO_SUBMIT="true"
+          else
+            PROFILE="${INPUT_EAS_PROFILE}"
+            PLATFORM="${INPUT_PLATFORM:-all}"
+            AUTO_SUBMIT="${INPUT_AUTO_SUBMIT:-false}"
+          fi
+
+          case "${PROFILE}" in
+            preview|production) ;;
+            *)
+              echo "::error::Unsupported EAS profile '${PROFILE}'." >&2
+              exit 1
+              ;;
+          esac
+
+          case "${PLATFORM}" in
+            all|ios|android) ;;
+            *)
+              echo "::error::Unsupported platform '${PLATFORM}'." >&2
+              exit 1
+              ;;
+          esac
+
+          ARGS=(--platform "${PLATFORM}" --profile "${PROFILE}" --non-interactive --no-wait)
+          if [[ "${PROFILE}" == "production" && "${AUTO_SUBMIT}" == "true" ]]; then
+            ARGS+=(--auto-submit)
+          fi
+
+          echo "Running: eas build ${ARGS[*]}"
+          eas build "${ARGS[@]}"

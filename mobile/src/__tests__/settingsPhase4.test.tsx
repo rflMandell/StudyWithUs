@@ -1,9 +1,12 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { NotificationPreferences, User } from '@studywithus/shared/types';
 
+import { AccountLifecycleCard } from '@/components/settings/AccountLifecycleCard';
+import { LegalPoliciesModal } from '@/components/settings/LegalPoliciesModal';
 import { AuthContext, type AuthContextValue } from '@/context/AuthContext';
 import { BiometricContext, type BiometricContextValue } from '@/context/BiometricContext';
 import {
@@ -310,5 +313,96 @@ describe('SettingsScreen Phase 4', () => {
       expect(mockedDeleteAccountPermanently).toHaveBeenCalledTimes(1);
       expect(logout).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('shows active subscription warning and clears local data on permanent delete', async () => {
+    const onAccountEnded = jest.fn(async () => undefined);
+    const onManageSubscription = jest.fn();
+    const onClearLocalData = jest.fn(async () => undefined);
+    mockedDeleteAccountPermanently.mockResolvedValueOnce(undefined);
+
+    const { getByTestId } = render(
+      <SafeAreaProvider>
+        <ThemeProvider initialMode="light">
+          <AccountLifecycleCard
+            isPremium
+            onManageSubscription={onManageSubscription}
+            onClearLocalData={onClearLocalData}
+            onAccountEnded={onAccountEnded}
+          />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    fireEvent.press(getByTestId('delete-account-button'));
+    expect(getByTestId('delete-account-subscription-warning')).toBeTruthy();
+
+    fireEvent.press(getByTestId('delete-account-manage-subscription-button'));
+    expect(onManageSubscription).toHaveBeenCalledTimes(1);
+
+    fireEvent.changeText(getByTestId('delete-account-confirm-input'), 'EXCLUIR');
+    fireEvent.press(getByTestId('confirm-delete-account-button'));
+
+    await waitFor(() => {
+      expect(mockedDeleteAccountPermanently).toHaveBeenCalledTimes(1);
+      expect(onClearLocalData).toHaveBeenCalledTimes(1);
+      expect(onAccountEnded).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('syncs LegalPoliciesModal initialTab, displays IAP terms, and opens external HTTPS URL', async () => {
+    const openUrlSpy = jest
+      .spyOn(Linking, 'openURL')
+      .mockResolvedValueOnce(true);
+
+    const { getByTestId, getByText, rerender } = render(
+      <SafeAreaProvider>
+        <ThemeProvider initialMode="light">
+          <LegalPoliciesModal
+            visible
+            initialTab="privacy"
+            onClose={jest.fn()}
+          />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    expect(getByTestId('legal-policy-title').props.children).toBe(
+      'Política de Privacidade',
+    );
+
+    rerender(
+      <SafeAreaProvider>
+        <ThemeProvider initialMode="light">
+          <LegalPoliciesModal
+            visible={false}
+            initialTab="terms"
+            onClose={jest.fn()}
+          />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    rerender(
+      <SafeAreaProvider>
+        <ThemeProvider initialMode="light">
+          <LegalPoliciesModal
+            visible
+            initialTab="terms"
+            onClose={jest.fn()}
+          />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    await waitFor(() => {
+      expect(getByTestId('legal-policy-title').props.children).toBe('Termos de Uso');
+    });
+
+    expect(getByText(/renovada automaticamente/i)).toBeTruthy();
+
+    fireEvent.press(getByTestId('legal-open-external-url'));
+    expect(openUrlSpy).toHaveBeenCalledWith('https://studywithus.app/terms');
+    openUrlSpy.mockRestore();
   });
 });

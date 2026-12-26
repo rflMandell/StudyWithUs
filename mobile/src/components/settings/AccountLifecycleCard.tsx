@@ -12,10 +12,16 @@ import { useTheme } from '@/theme';
 
 export interface AccountLifecycleCardProps {
   onAccountEnded: () => Promise<void>;
+  isPremium?: boolean;
+  onManageSubscription?: () => void;
+  onClearLocalData?: () => Promise<void>;
 }
 
 export function AccountLifecycleCard({
   onAccountEnded,
+  isPremium = false,
+  onManageSubscription,
+  onClearLocalData,
 }: AccountLifecycleCardProps) {
   const { colors, radii, spacing } = useTheme();
 
@@ -61,6 +67,7 @@ export function AccountLifecycleCard({
     setDeleteError(null);
     try {
       await deleteAccountPermanently();
+      await onClearLocalData?.();
       await onAccountEnded();
     } catch (err) {
       const extracted = extractApiError(
@@ -198,6 +205,36 @@ export function AccountLifecycleCard({
               },
             ]}
           >
+            {isPremium ? (
+              <View
+                testID="delete-account-subscription-warning"
+                style={[
+                  styles.confirmBox,
+                  {
+                    backgroundColor: colors.warningLight,
+                    borderColor: colors.warningBorder,
+                    borderRadius: radii.sm,
+                    padding: spacing.sm,
+                    gap: spacing.xs,
+                  },
+                ]}
+              >
+                <Text variant="caption" color={colors.warningText}>
+                  Você possui uma assinatura StudyWithUs Pro ativa. Excluir sua
+                  conta não cancela automaticamente a renovação na App Store ou
+                  Google Play.
+                </Text>
+                {onManageSubscription ? (
+                  <Button
+                    testID="delete-account-manage-subscription-button"
+                    title="Gerenciar assinatura na loja"
+                    variant="secondary"
+                    size="sm"
+                    onPress={onManageSubscription}
+                  />
+                ) : null}
+              </View>
+            ) : null}
             <Text variant="caption" color={colors.dangerText}>
               Para confirmar, digite EXCLUIR no campo abaixo:
             </Text>

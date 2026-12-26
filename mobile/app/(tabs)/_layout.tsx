@@ -27,6 +27,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Início',
+          tabBarButtonTestID: 'tab-home',
           tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
         }}
       />
@@ -34,6 +35,7 @@ export default function TabsLayout() {
         name="communities"
         options={{
           title: 'Comunidades',
+          tabBarButtonTestID: 'tab-communities',
           tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
         }}
       />
@@ -41,6 +43,7 @@ export default function TabsLayout() {
         name="gamification"
         options={{
           title: 'Ligas',
+          tabBarButtonTestID: 'tab-gamification',
           tabBarIcon: ({ color, size }) => <Trophy size={size} color={color} />,
         }}
       />
@@ -48,6 +51,7 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Perfil',
+          tabBarButtonTestID: 'tab-profile',
           tabBarIcon: ({ color, size }) => <UserIcon size={size} color={color} />,
         }}
       />
@@ -55,6 +59,7 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: 'Ajustes',
+          tabBarButtonTestID: 'tab-settings',
           tabBarIcon: ({ color, size }) => <Settings size={size} color={color} />,
         }}
       />

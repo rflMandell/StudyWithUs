@@ -163,6 +163,7 @@ export function OfflineQueueBanner(props: OfflineQueueBannerProps) {
             <CheckCircle2 size={16} color={headerTextColor} />
           )}
           <Text
+            testID="offline-queue-status-text"
             style={{
               color: headerTextColor,
               fontFamily: typography.families.sansSemiBold,
@@ -248,6 +249,7 @@ export function OfflineQueueBanner(props: OfflineQueueBannerProps) {
             return (
               <View
                 key={action.id}
+                testID={`offline-action-row-${action.id}`}
                 style={[
                   styles.itemRow,
                   {
@@ -268,6 +270,7 @@ export function OfflineQueueBanner(props: OfflineQueueBannerProps) {
                     {getActionSummary(action)}
                   </Text>
                   <Badge
+                    testID={`offline-action-status-${action.id}`}
                     label={label}
                     variant={variant}
                     icon={

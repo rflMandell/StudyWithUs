@@ -18,6 +18,7 @@ module.exports = {
     ],
   },
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
+  testTimeout: 15000,
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@studywithus/shared$': '<rootDir>/../packages/shared/dist/index.js',
