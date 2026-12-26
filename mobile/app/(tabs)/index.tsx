@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { type Href, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Sparkles,
   Sun,
+  Timer,
   Trophy,
 } from 'lucide-react-native';
 import type { Checkin, FeedItem } from '@studywithus/shared/types';
@@ -42,10 +43,14 @@ import { Badge, Button, Card, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { useOfflineSync } from '@/context/OfflineSyncContext';
+import { usePomodoro } from '@/context/PomodoroContext';
 import { type FeedDisplayItem, useFeed } from '@/hooks/useFeed';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { toggleCheckinLike } from '@/services/checkinService';
 import type { FeedScope } from '@/services/feedService';
+import { formatCountdown } from '@/services/pomodoroService';
+import { markDailyGoalCompleted } from '@/services/studyReminderService';
+import { syncWidgetSnapshot } from '@/services/widgetSyncService';
 import { useTheme } from '@/theme';
 
 interface LightboxState {
@@ -56,19 +61,36 @@ interface LightboxState {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ compose?: string; communityId?: string }>();
   const queryClient = useQueryClient();
   const { user, refreshUser } = useAuth();
   const { isDark, colors, radii, spacing, toggleTheme } = useTheme();
   const { unreadCount } = useNotifications();
   const offlineSync = useOfflineSync();
+  const pomodoro = usePomodoro();
 
   const [activeScope, setActiveScope] = useState<FeedScope>('for-you');
   const [hasNewPosts, setHasNewPosts] = useState(false);
 
   const [composerVisible, setComposerVisible] = useState(false);
+  const [composerInitialCommunityId, setComposerInitialCommunityId] = useState<
+    string | null
+  >(null);
   const [composerImageUri, setComposerImageUri] = useState<string | null>(null);
   const [composerImageFilename, setComposerImageFilename] = useState<string | null>(null);
   const [quickCameraVisible, setQuickCameraVisible] = useState(false);
+  const handledComposeParamRef = useRef(false);
+
+  useEffect(() => {
+    if (params.compose !== '1' || handledComposeParamRef.current) {
+      return;
+    }
+    handledComposeParamRef.current = true;
+    const rawCommunityId =
+      typeof params.communityId === 'string' ? params.communityId.trim() : '';
+    setComposerInitialCommunityId(rawCommunityId.length > 0 ? rawCommunityId : null);
+    setComposerVisible(true);
+  }, [params.communityId, params.compose]);
 
   const [likeOverrides, setLikeOverrides] = useState<
     Record<string, { liked: boolean; count: number }>
@@ -117,6 +139,7 @@ export default function HomeScreen() {
   }, []);
 
   const handleOpenComposer = useCallback((uri?: string | null, filename?: string | null) => {
+    setComposerInitialCommunityId(null);
     setComposerImageUri(uri ?? null);
     setComposerImageFilename(filename ?? null);
     setComposerVisible(true);
@@ -178,11 +201,27 @@ export default function HomeScreen() {
       feed.prependServerItem(optimisticFromServer);
       void queryClient.invalidateQueries({ queryKey: ['feed'] });
       if (checkin.countsAsCheckin !== false) {
+        const nextStreak = (user?.currentStreak ?? 0) + 1;
         void refreshUser();
+        void markDailyGoalCompleted({ currentStreak: nextStreak }).catch(() => undefined);
+        void syncWidgetSnapshot({
+          userName: user?.name ?? 'Estudante',
+          currentStreak: nextStreak,
+          longestStreak: user?.longestStreak ?? 0,
+          todayStudyMinutes: pomodoro.todayStudyMinutes,
+          completedToday: true,
+        }).catch(() => undefined);
       }
       setHasNewPosts(false);
     },
-    [activeCommunity?.name, feed, queryClient, refreshUser, user],
+    [
+      activeCommunity?.name,
+      feed,
+      pomodoro.todayStudyMinutes,
+      queryClient,
+      refreshUser,
+      user,
+    ],
   );
 
   const handleToggleLike = useCallback(
@@ -491,6 +530,54 @@ export default function HomeScreen() {
             Analytics
           </Text>
         </Pressable>
+
+        <Pressable
+          testID="metric-pomodoro-pill"
+          accessibilityRole="button"
+          accessibilityLabel={
+            pomodoro.state.status === 'running'
+              ? `Abrir Pomodoro, ${pomodoro.state.phase === 'focus' ? 'Foco' : 'Pausa'} ${formatCountdown(pomodoro.remainingSeconds)}`
+              : 'Abrir Pomodoro de estudo'
+          }
+          onPress={() => router.push('/pomodoro' as Href)}
+          style={({ pressed }) => [
+            styles.metricPill,
+            {
+              backgroundColor:
+                pomodoro.state.status === 'running'
+                  ? colors.primarySolid
+                  : colors.primaryLight,
+              borderColor:
+                pomodoro.state.status === 'running'
+                  ? colors.primarySolid
+                  : colors.borderStrong,
+              borderRadius: radii.pill,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Timer
+            size={14}
+            color={
+              pomodoro.state.status === 'running'
+                ? colors.textInverse
+                : colors.primary
+            }
+          />
+          <Text
+            variant="caption"
+            color={
+              pomodoro.state.status === 'running'
+                ? colors.textInverse
+                : colors.primary
+            }
+            style={styles.metricValue}
+          >
+            {pomodoro.state.status === 'running'
+              ? `${pomodoro.state.phase === 'focus' ? 'Foco' : 'Pausa'} ${formatCountdown(pomodoro.remainingSeconds)}`
+              : 'Pomodoro'}
+          </Text>
+        </Pressable>
       </View>
 
       {/* Subfeed Tabs */}
@@ -672,17 +759,19 @@ export default function HomeScreen() {
       <PostComposerModal
         visible={composerVisible}
         communities={feed.communities}
-        initialCommunityId={activeCommunity?.id ?? null}
+        initialCommunityId={composerInitialCommunityId ?? activeCommunity?.id ?? null}
         initialImageUri={composerImageUri}
         initialImageFilename={composerImageFilename}
         onClose={() => {
           setComposerVisible(false);
+          setComposerInitialCommunityId(null);
           setComposerImageUri(null);
           setComposerImageFilename(null);
         }}
         onPublished={handlePublished}
         onQueuedOffline={() => {
           setComposerVisible(false);
+          setComposerInitialCommunityId(null);
           setComposerImageUri(null);
           setComposerImageFilename(null);
         }}

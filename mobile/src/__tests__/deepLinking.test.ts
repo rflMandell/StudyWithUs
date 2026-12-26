@@ -34,6 +34,20 @@ describe('resolveDeepLinkUrl', () => {
         '/security/two-factor?mode=recovery',
       );
     });
+
+    it('resolves pomodoro route', () => {
+      expect(resolveDeepLinkUrl('studywithus://pomodoro')).toBe('/pomodoro');
+    });
+
+    it('resolves pomodoro route with communityId and subject query params', () => {
+      expect(
+        resolveDeepLinkUrl('studywithus://pomodoro?communityId=c1&subject=Calculo%20I'),
+      ).toBe('/pomodoro?communityId=c1&subject=Calculo%20I');
+    });
+
+    it('resolves checkin route', () => {
+      expect(resolveDeepLinkUrl('studywithus://checkin')).toBe('/(tabs)?compose=1');
+    });
   });
 
   describe('universal and app link URLs', () => {
@@ -55,6 +69,20 @@ describe('resolveDeepLinkUrl', () => {
       expect(resolveDeepLinkUrl('http://localhost:3000/posts/local-1')).toBe(
         '/posts/local-1',
       );
+    });
+
+    it('resolves https studywithus.app pomodoro URL with subject and autoStart params', () => {
+      expect(
+        resolveDeepLinkUrl(
+          'https://studywithus.app/pomodoro?subject=Algoritmos&autoStart=1',
+        ),
+      ).toBe('/pomodoro?subject=Algoritmos&autoStart=1');
+    });
+
+    it('resolves https studywithus.app checkin URL with communityId param', () => {
+      expect(
+        resolveDeepLinkUrl('https://studywithus.app/checkin?communityId=c42'),
+      ).toBe('/(tabs)?compose=1&communityId=c42');
     });
   });
 
@@ -190,6 +218,39 @@ describe('resolveNotificationDeepLink', () => {
         type: 'STREAK_RISK',
       }),
     ).toBe('/(tabs)');
+  });
+
+  it('resolves POMODORO_COMPLETE notification type to /pomodoro', () => {
+    expect(
+      resolveNotificationDeepLink({
+        type: 'POMODORO_COMPLETE',
+      }),
+    ).toBe('/pomodoro');
+  });
+
+  it('resolves STUDY_REMINDER notification type to /pomodoro', () => {
+    expect(
+      resolveNotificationDeepLink({
+        type: 'STUDY_REMINDER',
+      }),
+    ).toBe('/pomodoro');
+  });
+
+  it('resolves STREAK_PROTECTION notification type to checkin composer', () => {
+    expect(
+      resolveNotificationDeepLink({
+        type: 'STREAK_PROTECTION',
+      }),
+    ).toBe('/(tabs)?compose=1');
+  });
+
+  it('prefers explicit url over notification type', () => {
+    expect(
+      resolveNotificationDeepLink({
+        url: 'studywithus://checkin?communityId=c99',
+        type: 'POMODORO_COMPLETE',
+      }),
+    ).toBe('/(tabs)?compose=1&communityId=c99');
   });
 
   it('returns null for empty, nullish, or unknown payloads', () => {

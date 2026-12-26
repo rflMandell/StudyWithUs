@@ -46,6 +46,9 @@ export interface PostComposerModalProps {
   initialCommunityId?: string | null;
   initialImageUri?: string | null;
   initialImageFilename?: string | null;
+  initialCaption?: string | null;
+  initialSubject?: string | null;
+  initialDurationMinutes?: number | null;
   onClose: () => void;
   onPublished?: (checkin: Checkin) => void;
   onQueuedOffline?: () => void;
@@ -62,6 +65,9 @@ export function PostComposerModal({
   initialCommunityId = null,
   initialImageUri = null,
   initialImageFilename = null,
+  initialCaption = null,
+  initialSubject = null,
+  initialDurationMinutes = null,
   onClose,
   onPublished,
   onQueuedOffline,
@@ -102,11 +108,14 @@ export function PostComposerModal({
     setIsSubmitting(false);
     idempotencyKeyRef.current = generateUUID();
 
-    if (initialImageUri) {
+    const hasInitialCaption =
+      typeof initialCaption === 'string' && initialCaption.trim().length > 0;
+
+    if (initialImageUri || hasInitialCaption) {
       setSelectedCommunityId(initialCommunityId);
       setImageUri(initialImageUri);
       setImageFilename(initialImageFilename);
-      setCaption('');
+      setCaption(hasInitialCaption ? initialCaption : '');
       setCountsAsCheckin(true);
       draftLoadedRef.current = true;
       return;
@@ -130,7 +139,14 @@ export function PostComposerModal({
       }
     }
     draftLoadedRef.current = true;
-  }, [initialCommunityId, initialImageFilename, initialImageUri, offlineSync, visible]);
+  }, [
+    initialCaption,
+    initialCommunityId,
+    initialImageFilename,
+    initialImageUri,
+    offlineSync,
+    visible,
+  ]);
 
   useEffect(() => {
     if (!visible || !draftLoadedRef.current || isSubmitting) {
@@ -223,11 +239,26 @@ export function PostComposerModal({
       ? (communities.find((c) => c.id === selectedCommunityId)?.name ?? null)
       : null;
 
+    const normalizedSubject =
+      typeof initialSubject === 'string' && initialSubject.trim().length > 0
+        ? initialSubject.trim()
+        : undefined;
+    const normalizedDurationMinutes =
+      typeof initialDurationMinutes === 'number' &&
+      Number.isFinite(initialDurationMinutes) &&
+      initialDurationMinutes > 0
+        ? Math.round(initialDurationMinutes)
+        : undefined;
+
     offlineSync.enqueueCheckin({
       payload: {
         communityId: selectedCommunityId,
         caption: caption.trim(),
         countsAsCheckin: effectiveCountsAsCheckin,
+        ...(normalizedSubject ? { subject: normalizedSubject } : {}),
+        ...(normalizedDurationMinutes !== undefined
+          ? { durationMinutes: normalizedDurationMinutes }
+          : {}),
       },
       localMediaUri: persistedUri,
       author: {
@@ -256,6 +287,8 @@ export function PostComposerModal({
     communities,
     effectiveCountsAsCheckin,
     imageUri,
+    initialDurationMinutes,
+    initialSubject,
     offlineSync,
     onClose,
     onQueuedOffline,
@@ -302,6 +335,17 @@ export function PostComposerModal({
         mediaKeys = [asset.storageKey];
       }
 
+      const normalizedSubject =
+        typeof initialSubject === 'string' && initialSubject.trim().length > 0
+          ? initialSubject.trim()
+          : undefined;
+      const normalizedDurationMinutes =
+        typeof initialDurationMinutes === 'number' &&
+        Number.isFinite(initialDurationMinutes) &&
+        initialDurationMinutes > 0
+          ? Math.round(initialDurationMinutes)
+          : undefined;
+
       setStageLabel(STAGE_LABELS.publishing);
       const created = await createCheckin(
         {
@@ -309,6 +353,10 @@ export function PostComposerModal({
           caption: trimmedCaption,
           mediaKeys,
           countsAsCheckin: effectiveCountsAsCheckin,
+          ...(normalizedSubject ? { subject: normalizedSubject } : {}),
+          ...(normalizedDurationMinutes !== undefined
+            ? { durationMinutes: normalizedDurationMinutes }
+            : {}),
         },
         idempotencyKeyRef.current
       );
@@ -338,6 +386,8 @@ export function PostComposerModal({
     caption,
     effectiveCountsAsCheckin,
     imageUri,
+    initialDurationMinutes,
+    initialSubject,
     isSubmitting,
     offlineSync,
     onClose,

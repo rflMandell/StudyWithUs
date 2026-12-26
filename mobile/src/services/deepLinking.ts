@@ -152,6 +152,28 @@ export function resolveDeepLinkUrl(rawUrl: string | null | undefined): string | 
     if (single === 'gamification') {
       return '/(tabs)/gamification';
     }
+    if (single === 'pomodoro') {
+      const params: string[] = [];
+      const communityId = normalizeQueryValue(parsed.searchParams.get('communityId'));
+      if (communityId) {
+        params.push(`communityId=${encodeURIComponent(communityId)}`);
+      }
+      const subject = normalizeQueryValue(parsed.searchParams.get('subject'));
+      if (subject) {
+        params.push(`subject=${encodeURIComponent(subject)}`);
+      }
+      const autoStart = normalizeQueryValue(parsed.searchParams.get('autoStart'));
+      if (autoStart) {
+        params.push(`autoStart=${encodeURIComponent(autoStart)}`);
+      }
+      return params.length > 0 ? `/pomodoro?${params.join('&')}` : '/pomodoro';
+    }
+    if (single === 'checkin') {
+      const communityId = normalizeQueryValue(parsed.searchParams.get('communityId'));
+      return communityId
+        ? `/(tabs)?compose=1&communityId=${encodeURIComponent(communityId)}`
+        : '/(tabs)?compose=1';
+    }
     return null;
   }
 
@@ -258,6 +280,14 @@ export function resolveNotificationDeepLink(
 
   if (type === 'STREAK_RISK') {
     return '/(tabs)';
+  }
+
+  if (type === 'POMODORO_COMPLETE' || type === 'STUDY_REMINDER') {
+    return '/pomodoro';
+  }
+
+  if (type === 'STREAK_PROTECTION') {
+    return '/(tabs)?compose=1';
   }
 
   return null;

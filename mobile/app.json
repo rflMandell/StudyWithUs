@@ -30,7 +30,10 @@
       "package": "com.studywithus.app",
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_IMAGES"
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#7c3aed"
@@ -57,6 +60,16 @@
             },
             {
               "scheme": "https",
+              "host": "studywithus.app",
+              "pathPrefix": "/pomodoro"
+            },
+            {
+              "scheme": "https",
+              "host": "studywithus.app",
+              "pathPrefix": "/checkin"
+            },
+            {
+              "scheme": "https",
               "host": "www.studywithus.app",
               "pathPrefix": "/posts"
             },
@@ -69,6 +82,16 @@
               "scheme": "https",
               "host": "www.studywithus.app",
               "pathPrefix": "/communities"
+            },
+            {
+              "scheme": "https",
+              "host": "www.studywithus.app",
+              "pathPrefix": "/pomodoro"
+            },
+            {
+              "scheme": "https",
+              "host": "www.studywithus.app",
+              "pathPrefix": "/checkin"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
@@ -108,7 +131,8 @@
           "photosPermission": "Permitir que o StudyWithUs acesse sua galeria para anexar fotos nos check-ins."
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "./plugins/withStudyWithUsNative"
     ],
     "experiments": {
       "typedRoutes": true

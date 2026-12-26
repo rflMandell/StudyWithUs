@@ -169,10 +169,25 @@ jest.mock('expo-crypto', () => ({
   },
 }));
 
+let mockNotificationIdCounter = 0;
+const mockScheduledNotifications = new Map<
+  string,
+  { identifier: string; content: Record<string, unknown>; trigger: unknown }
+>();
+
 jest.mock('expo-notifications', () => ({
   AndroidImportance: {
     DEFAULT: 3,
     HIGH: 4,
+  },
+  SchedulableTriggerInputTypes: {
+    CALENDAR: 'calendar',
+    DAILY: 'daily',
+    WEEKLY: 'weekly',
+    MONTHLY: 'monthly',
+    YEARLY: 'yearly',
+    DATE: 'date',
+    TIME_INTERVAL: 'timeInterval',
   },
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
@@ -184,6 +199,37 @@ jest.mock('expo-notifications', () => ({
   getLastNotificationResponseAsync: jest.fn(async () => null),
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  scheduleNotificationAsync: jest.fn(
+    async (request: {
+      identifier?: string;
+      content?: Record<string, unknown>;
+      trigger?: unknown;
+    }) => {
+      mockNotificationIdCounter += 1;
+      const identifier = request?.identifier ?? `mock-notif-${mockNotificationIdCounter}`;
+      mockScheduledNotifications.set(identifier, {
+        identifier,
+        content: request?.content ?? {},
+        trigger: request?.trigger ?? null,
+      });
+      return identifier;
+    },
+  ),
+  cancelScheduledNotificationAsync: jest.fn(async (identifier: string) => {
+    mockScheduledNotifications.delete(identifier);
+  }),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => {
+    mockScheduledNotifications.clear();
+  }),
+  getAllScheduledNotificationsAsync: jest.fn(async () =>
+    Array.from(mockScheduledNotifications.values()),
+  ),
+  dismissNotificationAsync: jest.fn(async () => undefined),
+  __resetMockScheduledNotifications: () => {
+    mockScheduledNotifications.clear();
+    mockNotificationIdCounter = 0;
+  },
+  __getMockScheduledNotifications: () => mockScheduledNotifications,
 }));
 
 jest.mock('expo-clipboard', () => ({
@@ -618,6 +664,8 @@ beforeEach(() => {
   mockSecureStoreMemory.clear();
   mockSqliteMemory.clear();
   mockFileSystemMemory.clear();
+  mockScheduledNotifications.clear();
+  mockNotificationIdCounter = 0;
   mockNetInfoState = {
     isConnected: true,
     isInternetReachable: true,

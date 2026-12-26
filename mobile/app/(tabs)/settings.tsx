@@ -22,6 +22,8 @@ import type { NotificationPreferences } from '@studywithus/shared/types';
 import {
   AccountLifecycleCard,
   LegalPoliciesModal,
+  LocalRemindersCard,
+  WidgetsPreviewCard,
 } from '@/components/settings';
 import { Badge, Button, Card, Input, ScreenContainer, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
@@ -849,6 +851,12 @@ export default function SettingsScreen() {
           }}
         />
       </Card>
+
+      {/* Local Reminders Card */}
+      <LocalRemindersCard currentStreak={user?.currentStreak ?? 0} />
+
+      {/* Widgets Preview Card */}
+      <WidgetsPreviewCard user={user} />
 
       {/* Legal Policies Card */}
       <Card>
