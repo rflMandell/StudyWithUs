@@ -14,6 +14,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import {
   AlertCircle,
+  BarChart3,
+  Bell,
   BookOpen,
   Flame,
   Moon,
@@ -38,6 +40,7 @@ import {
 } from '@/components/social';
 import { Badge, Button, Card, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { useOfflineSync } from '@/context/OfflineSyncContext';
 import { type FeedDisplayItem, useFeed } from '@/hooks/useFeed';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
@@ -56,6 +59,7 @@ export default function HomeScreen() {
   const queryClient = useQueryClient();
   const { user, refreshUser } = useAuth();
   const { isDark, colors, radii, spacing, toggleTheme } = useTheme();
+  const { unreadCount } = useNotifications();
   const offlineSync = useOfflineSync();
 
   const [activeScope, setActiveScope] = useState<FeedScope>('for-you');
@@ -336,39 +340,86 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        <Pressable
-          testID="theme-toggle-button"
-          accessibilityRole="button"
-          accessibilityLabel="Alternar tema claro e escuro"
-          onPress={toggleTheme}
-          style={({ pressed }) => [
-            styles.iconToggle,
-            {
-              backgroundColor: colors.bgCard,
-              borderColor: colors.border,
-              borderRadius: radii.pill,
-              opacity: pressed ? 0.8 : 1,
-              transform: [{ scale: pressed ? 0.95 : 1 }],
-            },
-          ]}
-        >
-          {isDark ? (
-            <Sun size={20} color={colors.primary} />
-          ) : (
-            <Moon size={20} color={colors.primary} />
-          )}
-        </Pressable>
+        <View style={[styles.headerActions, { gap: spacing.sm }]}>
+          <Pressable
+            testID="notifications-button"
+            accessibilityRole="button"
+            accessibilityLabel={
+              unreadCount > 0
+                ? `Notificações, ${unreadCount} não lidas`
+                : 'Notificações'
+            }
+            onPress={() => router.push('/notifications' as Href)}
+            style={({ pressed }) => [
+              styles.iconToggle,
+              {
+                backgroundColor: colors.bgCard,
+                borderColor: colors.border,
+                borderRadius: radii.pill,
+                opacity: pressed ? 0.8 : 1,
+                transform: [{ scale: pressed ? 0.95 : 1 }],
+              },
+            ]}
+          >
+            <Bell size={20} color={colors.primary} />
+            {unreadCount > 0 ? (
+              <View
+                testID="notifications-badge"
+                style={[
+                  styles.unreadBadge,
+                  {
+                    backgroundColor: colors.danger,
+                    borderColor: colors.bgCard,
+                    borderRadius: radii.pill,
+                  },
+                ]}
+              >
+                <Text variant="caption" color="#ffffff" style={styles.unreadBadgeText}>
+                  {unreadCount > 99 ? '99+' : String(unreadCount)}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            testID="theme-toggle-button"
+            accessibilityRole="button"
+            accessibilityLabel="Alternar tema claro e escuro"
+            onPress={toggleTheme}
+            style={({ pressed }) => [
+              styles.iconToggle,
+              {
+                backgroundColor: colors.bgCard,
+                borderColor: colors.border,
+                borderRadius: radii.pill,
+                opacity: pressed ? 0.8 : 1,
+                transform: [{ scale: pressed ? 0.95 : 1 }],
+              },
+            ]}
+          >
+            {isDark ? (
+              <Sun size={20} color={colors.primary} />
+            ) : (
+              <Moon size={20} color={colors.primary} />
+            )}
+          </Pressable>
+        </View>
       </View>
 
       {/* Metrics Strip */}
       <View style={[styles.metricsRow, { gap: spacing.sm }]}>
-        <View
-          style={[
+        <Pressable
+          testID="metric-streak-pill"
+          accessibilityRole="button"
+          accessibilityLabel="Abrir ligas e conquistas"
+          onPress={() => router.push('/(tabs)/gamification' as Href)}
+          style={({ pressed }) => [
             styles.metricPill,
             {
               backgroundColor: colors.bgCard,
               borderColor: colors.border,
               borderRadius: radii.pill,
+              opacity: pressed ? 0.8 : 1,
             },
           ]}
         >
@@ -376,15 +427,20 @@ export default function HomeScreen() {
           <Text variant="caption" style={styles.metricValue}>
             {formatStreak(user?.currentStreak ?? 0)}
           </Text>
-        </View>
+        </Pressable>
 
-        <View
-          style={[
+        <Pressable
+          testID="metric-points-pill"
+          accessibilityRole="button"
+          accessibilityLabel="Ver pontuação nas ligas"
+          onPress={() => router.push('/(tabs)/gamification' as Href)}
+          style={({ pressed }) => [
             styles.metricPill,
             {
               backgroundColor: colors.bgCard,
               borderColor: colors.border,
               borderRadius: radii.pill,
+              opacity: pressed ? 0.8 : 1,
             },
           ]}
         >
@@ -392,15 +448,20 @@ export default function HomeScreen() {
           <Text variant="caption" style={styles.metricValue}>
             {formatPoints(user?.lifetimePoints ?? 0)}
           </Text>
-        </View>
+        </Pressable>
 
-        <View
-          style={[
+        <Pressable
+          testID="metric-xp-pill"
+          accessibilityRole="button"
+          accessibilityLabel="Ver experiência e cosméticos"
+          onPress={() => router.push('/(tabs)/gamification' as Href)}
+          style={({ pressed }) => [
             styles.metricPill,
             {
               backgroundColor: colors.bgCard,
               borderColor: colors.border,
               borderRadius: radii.pill,
+              opacity: pressed ? 0.8 : 1,
             },
           ]}
         >
@@ -408,7 +469,28 @@ export default function HomeScreen() {
           <Text variant="caption" style={styles.metricValue}>
             {formatXp(user?.totalXp ?? 0)}
           </Text>
-        </View>
+        </Pressable>
+
+        <Pressable
+          testID="metric-analytics-pill"
+          accessibilityRole="button"
+          accessibilityLabel="Abrir analytics de estudo"
+          onPress={() => router.push('/analytics' as Href)}
+          style={({ pressed }) => [
+            styles.metricPill,
+            {
+              backgroundColor: colors.primaryLight,
+              borderColor: colors.borderStrong,
+              borderRadius: radii.pill,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <BarChart3 size={14} color={colors.primary} />
+          <Text variant="caption" color={colors.primary} style={styles.metricValue}>
+            Analytics
+          </Text>
+        </Pressable>
       </View>
 
       {/* Subfeed Tabs */}
@@ -639,12 +721,32 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   iconToggle: {
     width: 44,
     height: 44,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  unreadBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    lineHeight: 12,
   },
   metricsRow: {
     flexDirection: 'row',

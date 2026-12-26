@@ -7,7 +7,18 @@ export type RealtimeNotificationType =
   | 'NEW_COMMENT'
   | 'COMMENT_REPLY'
   | 'CHECKIN_LIKED'
-  | 'COMMENT_LIKED';
+  | 'COMMENT_LIKED'
+  | 'BADGE_GRANTED'
+  | 'CHALLENGE_COMPLETED'
+  | 'JOIN_REQUEST_APPROVED'
+  | 'LEVEL_UP'
+  | 'NEW_FOLLOWER'
+  | 'FOLLOW_REQUEST'
+  | 'FOLLOW_REQUEST_ACCEPTED'
+  | 'LEAGUE_PROMOTED'
+  | 'LEAGUE_RELEGATED'
+  | 'LEAGUE_STAYED'
+  | 'STREAK_RISK';
 
 export interface RealtimeNotification {
   id: string;

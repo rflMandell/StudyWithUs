@@ -138,6 +138,23 @@ export function resolveDeepLinkUrl(rawUrl: string | null | undefined): string | 
       ? [hostname, ...pathSegments]
       : pathSegments;
 
+  if (segments.length === 1) {
+    const single = segments[0].toLowerCase();
+    if (single === 'explore') {
+      return '/explore';
+    }
+    if (single === 'notifications') {
+      return '/notifications';
+    }
+    if (single === 'analytics') {
+      return '/analytics';
+    }
+    if (single === 'gamification') {
+      return '/(tabs)/gamification';
+    }
+    return null;
+  }
+
   if (segments.length !== 2) {
     return null;
   }

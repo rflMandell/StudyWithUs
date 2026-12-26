@@ -1,26 +1,42 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   AlertCircle,
   ArrowLeft,
   Award,
   BookOpen,
   Building2,
+  Clock,
   Flame,
   Lock,
   Sparkles,
   Target,
   Trophy,
+  UserCheck,
   User as UserIcon,
+  UserPlus,
 } from 'lucide-react-native';
-import type { User } from '@studywithus/shared/types';
-import { formatPoints, formatStreak, formatXp } from '@studywithus/shared/utils';
+import type { FeedItem, FollowStatus, User } from '@studywithus/shared/types';
+import {
+  formatPoints,
+  formatStreak,
+  formatXp,
+  getAvatarBorderColor,
+} from '@studywithus/shared/utils';
 
+import { ImageLightboxModal } from '@/components/social';
 import { Badge, Button, Card, ScreenContainer, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { extractApiError } from '@/services/authService';
+import {
+  followUser,
+  getFollowStatus,
+  unfollowUser,
+} from '@/services/followService';
 import { getUserByUsernameOrId, ResourceNotFoundError } from '@/services/resourceService';
+import { getUserCheckins } from '@/services/userAccountService';
 import { useTheme } from '@/theme';
 
 interface ErrorState {
@@ -86,6 +102,15 @@ export default function UserProfileScreen() {
   const [error, setError] = useState<ErrorState | null>(null);
   const [retryToken, setRetryToken] = useState(0);
 
+  const [followStatus, setFollowStatus] = useState<FollowStatus>('NONE');
+  const [followersCount, setFollowersCount] = useState<number>(0);
+  const [followingCount, setFollowingCount] = useState<number>(0);
+  const [followBusy, setFollowBusy] = useState(false);
+
+  const [checkins, setCheckins] = useState<FeedItem[]>([]);
+  const [lightboxVisible, setLightboxVisible] = useState(false);
+  const [lightboxUrls, setLightboxUrls] = useState<string[]>([]);
+
   const trimmedUsername = (username ?? '').trim();
 
   const handleBack = useCallback(() => {
@@ -104,6 +129,18 @@ export default function UserProfileScreen() {
     setRetryToken((prev) => prev + 1);
   }, []);
 
+  const refreshFollowInfo = useCallback(async (targetUserId: string) => {
+    try {
+      const statusData = await getFollowStatus(targetUserId);
+      setFollowStatus(statusData.status);
+      setFollowersCount(statusData.followersCount ?? 0);
+      setFollowingCount(statusData.followingCount ?? 0);
+      return statusData.status;
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -120,11 +157,43 @@ export default function UserProfileScreen() {
 
       setLoading(true);
       setError(null);
+      setCheckins([]);
+      setFollowStatus('NONE');
 
       try {
         const data = await getUserByUsernameOrId(trimmedUsername, user);
-        if (!cancelled) {
-          setProfile(data);
+        if (cancelled) {
+          return;
+        }
+        setProfile(data);
+
+        const isSelfProfile = user != null && data.id === user.id;
+        let resolvedStatus: FollowStatus = isSelfProfile ? 'SELF' : 'NONE';
+
+        try {
+          const statusData = await getFollowStatus(data.id);
+          if (!cancelled) {
+            resolvedStatus = statusData.status;
+            setFollowStatus(statusData.status);
+            setFollowersCount(statusData.followersCount ?? 0);
+            setFollowingCount(statusData.followingCount ?? 0);
+          }
+        } catch {
+          // Silent catch preserves compatibility when follow status is unavailable.
+        }
+
+        const canViewPrivateContent =
+          !data.isPrivate || isSelfProfile || resolvedStatus === 'FOLLOWING';
+
+        if (canViewPrivateContent) {
+          try {
+            const list = await getUserCheckins(data.id, 10);
+            if (!cancelled) {
+              setCheckins(list);
+            }
+          } catch {
+            // Silent catch preserves compatibility.
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -144,6 +213,46 @@ export default function UserProfileScreen() {
       cancelled = true;
     };
   }, [trimmedUsername, user, retryToken]);
+
+  const handleToggleFollow = async () => {
+    if (!profile || followBusy) {
+      return;
+    }
+    setFollowBusy(true);
+    try {
+      const actionResult =
+        followStatus === 'FOLLOWING' || followStatus === 'REQUESTED'
+          ? await unfollowUser(profile.id)
+          : await followUser(profile.id);
+
+      setFollowStatus(actionResult.status);
+      const updatedStatus = await refreshFollowInfo(profile.id);
+      const effectiveStatus = updatedStatus ?? actionResult.status;
+
+      if (effectiveStatus === 'FOLLOWING') {
+        try {
+          const list = await getUserCheckins(profile.id, 10);
+          setCheckins(list);
+        } catch {
+          // Ignore silent check-ins refresh failure.
+        }
+      } else if (profile.isPrivate) {
+        setCheckins([]);
+      }
+    } catch {
+      // Keep current button state on error.
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const handleOpenImage = (url?: string | null) => {
+    if (!url) {
+      return;
+    }
+    setLightboxUrls([url]);
+    setLightboxVisible(true);
+  };
 
   const header = (
     <View style={[styles.header, { gap: spacing.md }]}>
@@ -225,72 +334,163 @@ export default function UserProfileScreen() {
   }
 
   const isSelf = user != null && profile.id === user.id;
+  const isPrivateLocked = Boolean(
+    profile.isPrivate && !isSelf && followStatus !== 'FOLLOWING',
+  );
+  const borderColor = getAvatarBorderColor(profile.activeAvatarBorder);
+  const badges = profile.badges ?? [];
   const hasStudyDetails = Boolean(
     profile.institution?.trim() || profile.course?.trim() || profile.studyGoal?.trim(),
   );
+
+  const followButtonLabel =
+    followStatus === 'FOLLOWING'
+      ? 'Seguindo'
+      : followStatus === 'REQUESTED'
+        ? 'Solicitado'
+        : profile.isPrivate
+          ? 'Solicitar para seguir'
+          : 'Seguir';
+
+  const followButtonIcon =
+    followStatus === 'FOLLOWING' ? (
+      <UserCheck size={16} color={colors.textMain} />
+    ) : followStatus === 'REQUESTED' ? (
+      <Clock size={16} color={colors.textMain} />
+    ) : (
+      <UserPlus size={16} color={colors.textInverse} />
+    );
 
   return (
     <ScreenContainer>
       {header}
 
       {/* Profile Header Card */}
-      <Card variant="elevated" style={[styles.profileCard, { gap: spacing.md }]}>
-        <View
-          style={[
-            styles.avatar,
-            {
-              backgroundColor: colors.primaryLight,
-              borderColor: colors.borderStrong,
-              borderRadius: radii.pill,
-            },
-          ]}
+      <Card variant="elevated" style={styles.heroCard}>
+        <Pressable
+          testID="public-profile-banner"
+          disabled={!profile.bannerUrl}
+          onPress={() => handleOpenImage(profile.bannerUrl)}
+          style={styles.bannerWrapper}
         >
-          <Text variant="h1" color={colors.primary}>
-            {getInitials(profile.name)}
-          </Text>
-        </View>
+          {profile.bannerUrl ? (
+            <Image
+              source={{ uri: profile.bannerUrl }}
+              style={styles.bannerImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <LinearGradient
+              colors={colors.gradientPremium}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.bannerImage}
+            />
+          )}
+        </Pressable>
 
-        <View style={styles.identityBlock}>
-          <Text variant="h2" style={styles.centeredText}>
-            {profile.name}
-          </Text>
-          <Text variant="bodyMuted" color={colors.primary} style={styles.centeredText}>
-            @{profile.username}
-          </Text>
-        </View>
+        <View style={[styles.profileBody, { padding: spacing.lg, gap: spacing.md }]}>
+          <Pressable
+            testID="public-profile-avatar"
+            disabled={!profile.avatarUrl}
+            onPress={() => handleOpenImage(profile.avatarUrl)}
+            style={[
+              styles.avatar,
+              {
+                backgroundColor: colors.primaryLight,
+                borderColor,
+                borderRadius: radii.pill,
+              },
+            ]}
+          >
+            {profile.avatarUrl ? (
+              <Image
+                source={{ uri: profile.avatarUrl }}
+                style={styles.avatarImage}
+                resizeMode="cover"
+              />
+            ) : (
+              <Text variant="h1" color={colors.primary}>
+                {getInitials(profile.name)}
+              </Text>
+            )}
+          </Pressable>
 
-        <View style={[styles.badgesRow, { gap: spacing.sm }]}>
-          {isSelf ? (
-            <Badge
-              label="Seu perfil"
-              variant="primary"
-              icon={<UserIcon size={12} color={colors.primary} />}
+          <View style={styles.identityBlock}>
+            <Text variant="h2" style={styles.centeredText}>
+              {profile.name}
+            </Text>
+            <Text variant="bodyMuted" color={colors.primary} style={styles.centeredText}>
+              @{profile.username}
+            </Text>
+          </View>
+
+          <View style={[styles.badgesRow, { gap: spacing.sm }]}>
+            {isSelf ? (
+              <Badge
+                label="Seu perfil"
+                variant="primary"
+                icon={<UserIcon size={12} color={colors.primary} />}
+              />
+            ) : null}
+            {profile.isPrivate ? (
+              <Badge
+                label="Conta privada"
+                variant="warning"
+                icon={<Lock size={12} color={colors.warningText} />}
+              />
+            ) : null}
+            {profile.activeTitle ? (
+              <Badge
+                label={profile.activeTitle}
+                variant="neutral"
+                icon={<Award size={12} color={colors.textMuted} />}
+              />
+            ) : null}
+            {profile.level != null ? (
+              <Badge label={`Nível ${profile.level}`} variant="primary" />
+            ) : null}
+          </View>
+
+          <View style={[styles.followCountsRow, { gap: spacing.xl }]}>
+            <View style={styles.followCountItem}>
+              <Text variant="h3" testID="public-profile-followers-count">
+                {String(followersCount)}
+              </Text>
+              <Text variant="caption">Seguidores</Text>
+            </View>
+            <View style={styles.followCountItem}>
+              <Text variant="h3" testID="public-profile-following-count">
+                {String(followingCount)}
+              </Text>
+              <Text variant="caption">Seguindo</Text>
+            </View>
+          </View>
+
+          {!isSelf && user ? (
+            <Button
+              testID="follow-toggle-button"
+              title={followButtonLabel}
+              variant={
+                followStatus === 'FOLLOWING' || followStatus === 'REQUESTED'
+                  ? 'secondary'
+                  : 'primary'
+              }
+              fullWidth
+              loading={followBusy}
+              leftIcon={followButtonIcon}
+              onPress={() => {
+                void handleToggleFollow();
+              }}
             />
           ) : null}
-          {profile.isPrivate ? (
-            <Badge
-              label="Conta privada"
-              variant="warning"
-              icon={<Lock size={12} color={colors.warningText} />}
-            />
-          ) : null}
-          {profile.activeTitle ? (
-            <Badge
-              label={profile.activeTitle}
-              variant="neutral"
-              icon={<Award size={12} color={colors.textMuted} />}
-            />
-          ) : null}
-          {profile.level != null ? (
-            <Badge label={`Nível ${profile.level}`} variant="primary" />
+
+          {profile.bio && profile.bio.trim().length > 0 ? (
+            <Text variant="body" style={styles.centeredText}>
+              {profile.bio.trim()}
+            </Text>
           ) : null}
         </View>
-
-        {profile.bio && profile.bio.trim().length > 0 ? (
-          <Text variant="body" style={styles.centeredText}>
-            {profile.bio.trim()}
-          </Text>
-        ) : null}
       </Card>
 
       {/* Stats Card */}
@@ -391,6 +591,117 @@ export default function UserProfileScreen() {
           ) : null}
         </Card>
       ) : null}
+
+      {/* Private Locked State vs Badges + Check-ins */}
+      {isPrivateLocked ? (
+        <Card
+          testID="private-account-locked-card"
+          variant="secondary"
+          style={[styles.lockedCard, { gap: spacing.sm }]}
+        >
+          <View
+            style={[
+              styles.lockIconCircle,
+              { backgroundColor: colors.warningLight, borderRadius: radii.pill },
+            ]}
+          >
+            <Lock size={24} color={colors.warningText} />
+          </View>
+          <Text variant="h3" style={styles.centeredText}>
+            Esta conta é privada
+          </Text>
+          <Text variant="bodyMuted" style={styles.centeredText}>
+            Siga este perfil para visualizar emblemas e check-ins recentes.
+          </Text>
+        </Card>
+      ) : (
+        <>
+          <Card testID="public-profile-badges-card" style={{ gap: spacing.md }}>
+            <View style={styles.sectionHeader}>
+              <Text variant="h3">Emblemas</Text>
+              <Badge label={String(badges.length)} variant="neutral" />
+            </View>
+            {badges.length === 0 ? (
+              <Text variant="bodyMuted">Nenhum emblema exibido ainda.</Text>
+            ) : (
+              <View style={[styles.badgesGrid, { gap: spacing.sm }]}>
+                {badges.map((badge) => (
+                  <View
+                    key={badge.badgeId}
+                    style={[
+                      styles.badgeTile,
+                      {
+                        backgroundColor: colors.bgSecondary,
+                        borderColor: colors.border,
+                        borderRadius: radii.md,
+                        padding: spacing.md,
+                      },
+                    ]}
+                  >
+                    {badge.imageUrl ? (
+                      <Image
+                        source={{ uri: badge.imageUrl }}
+                        style={styles.badgeImage}
+                        resizeMode="contain"
+                      />
+                    ) : (
+                      <Award size={20} color={colors.primary} />
+                    )}
+                    <Text variant="label" style={{ textAlign: 'center', fontSize: 13 }}>
+                      {badge.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </Card>
+
+          <Card testID="public-profile-checkins-card" style={{ gap: spacing.md }}>
+            <Text variant="h3">Check-ins recentes</Text>
+            {checkins.length === 0 ? (
+              <Text variant="bodyMuted">Nenhum check-in público encontrado.</Text>
+            ) : (
+              <View style={{ gap: spacing.sm }}>
+                {checkins.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.push(`/posts/${encodeURIComponent(item.id)}` as Href)
+                    }
+                    style={[
+                      styles.checkinItem,
+                      {
+                        backgroundColor: colors.bgSecondary,
+                        borderColor: colors.border,
+                        borderRadius: radii.md,
+                        padding: spacing.md,
+                        gap: spacing.xs,
+                      },
+                    ]}
+                  >
+                    {item.communityName ? (
+                      <Badge label={item.communityName} variant="primary" />
+                    ) : null}
+                    <Text variant="body" numberOfLines={3}>
+                      {item.caption || 'Check-in de estudo'}
+                    </Text>
+                    <Text variant="caption">
+                      {`${item.likesCount ?? 0} curtidas · ${item.commentsCount ?? 0} comentários`}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </Card>
+        </>
+      )}
+
+      <ImageLightboxModal
+        visible={lightboxVisible}
+        imageUrls={lightboxUrls}
+        onClose={() => setLightboxVisible(false)}
+      />
     </ScreenContainer>
   );
 }
@@ -424,15 +735,33 @@ const styles = StyleSheet.create({
     width: '100%',
     marginTop: 4,
   },
-  profileCard: {
+  heroCard: {
+    padding: 0,
+    overflow: 'hidden',
+  },
+  bannerWrapper: {
+    width: '100%',
+    height: 108,
+  },
+  bannerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  profileBody: {
     alignItems: 'center',
+    marginTop: -44,
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderWidth: 2,
+    width: 88,
+    height: 88,
+    borderWidth: 3,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
   },
   identityBlock: {
     alignItems: 'center',
@@ -443,6 +772,15 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  followCountsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  followCountItem: {
+    alignItems: 'center',
+    gap: 2,
   },
   statsGrid: {
     flexDirection: 'row',
@@ -478,5 +816,38 @@ const styles = StyleSheet.create({
   },
   flexOne: {
     flex: 1,
+  },
+  lockedCard: {
+    alignItems: 'center',
+    paddingVertical: 24,
+  },
+  lockIconCircle: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  badgesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  badgeTile: {
+    width: '48%',
+    flexGrow: 1,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  badgeImage: {
+    width: 30,
+    height: 30,
+  },
+  checkinItem: {
+    borderWidth: 1,
   },
 });

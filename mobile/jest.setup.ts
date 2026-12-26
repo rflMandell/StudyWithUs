@@ -170,7 +170,14 @@ jest.mock('expo-crypto', () => ({
 }));
 
 jest.mock('expo-notifications', () => ({
+  AndroidImportance: {
+    DEFAULT: 3,
+    HIGH: 4,
+  },
   setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  getBadgeCountAsync: jest.fn(async () => 0),
+  setBadgeCountAsync: jest.fn(async () => true),
   getPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true })),
   requestPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true })),
   getDevicePushTokenAsync: jest.fn(async () => ({ type: 'fcm', data: 'mock-push-token' })),
@@ -558,6 +565,52 @@ jest.mock('react-native-reanimated', () => {
       inOut: (fn: (value: number) => number) => fn,
       out: (fn: (value: number) => number) => fn,
     },
+  };
+});
+
+jest.mock('react-native-svg', () => {
+  const ReactActual = require('react') as typeof import('react');
+  const { Text: RNText, View: RNView } = require('react-native') as typeof import('react-native');
+
+  const createSvgComponent =
+    (displayName: string) =>
+    ({ children, ...rest }: Record<string, unknown> & { children?: ReactNode }) =>
+      ReactActual.createElement(
+        RNView,
+        Object.assign({ accessibilityLabel: rest.accessibilityLabel }, rest, {
+          'data-svg': displayName,
+        }) as never,
+        children,
+      );
+
+  const createSvgTextComponent =
+    (displayName: string) =>
+    ({ children, ...rest }: Record<string, unknown> & { children?: ReactNode }) =>
+      ReactActual.createElement(
+        RNText,
+        Object.assign({}, rest, { 'data-svg': displayName }) as never,
+        children,
+      );
+
+  const Svg = createSvgComponent('Svg');
+
+  return {
+    __esModule: true,
+    default: Svg,
+    Svg,
+    G: createSvgComponent('G'),
+    Rect: createSvgComponent('Rect'),
+    Circle: createSvgComponent('Circle'),
+    Ellipse: createSvgComponent('Ellipse'),
+    Path: createSvgComponent('Path'),
+    Line: createSvgComponent('Line'),
+    Polyline: createSvgComponent('Polyline'),
+    Polygon: createSvgComponent('Polygon'),
+    Defs: createSvgComponent('Defs'),
+    LinearGradient: createSvgComponent('LinearGradient'),
+    Stop: createSvgComponent('Stop'),
+    Text: createSvgTextComponent('Text'),
+    TSpan: createSvgTextComponent('TSpan'),
   };
 });
 

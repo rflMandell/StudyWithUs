@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Home, Settings, User as UserIcon, Users } from 'lucide-react-native';
+import { Home, Settings, Trophy, User as UserIcon, Users } from 'lucide-react-native';
 
 import { useTheme } from '@/theme';
 
@@ -35,6 +35,13 @@ export default function TabsLayout() {
         options={{
           title: 'Comunidades',
           tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="gamification"
+        options={{
+          title: 'Ligas',
+          tabBarIcon: ({ color, size }) => <Trophy size={size} color={color} />,
         }}
       />
       <Tabs.Screen

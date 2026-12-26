@@ -1,7 +1,11 @@
 import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { API_ENDPOINTS } from '@studywithus/shared/api';
-import type { MediaAssetResponse, UploadUrlResponse } from '@studywithus/shared/types';
+import type {
+  MediaAssetResponse,
+  MediaPurpose,
+  UploadUrlResponse,
+} from '@studywithus/shared/types';
 
 import { api } from '@/services/api';
 
@@ -183,9 +187,10 @@ export async function compressAndOptimizeImage(
   return optimized;
 }
 
-export async function uploadCheckinMedia(
+export async function uploadMediaAsset(
   localUri: string,
-  communityId?: string | null,
+  purpose: MediaPurpose,
+  targetId?: string | null,
   onStageChange?: (stage: UploadStage) => void,
 ): Promise<MediaAssetResponse> {
   onStageChange?.('compressing');
@@ -195,11 +200,11 @@ export async function uploadCheckinMedia(
   const { data: presigned } = await api.post<UploadUrlResponse>(
     API_ENDPOINTS.MEDIA.UPLOADS,
     {
-      purpose: 'CHECKIN',
+      purpose,
       filename: optimized.filename,
       contentType: optimized.contentType,
       sizeBytes: optimized.sizeBytes,
-      ...(communityId ? { targetId: communityId } : {}),
+      ...(targetId ? { targetId } : {}),
     },
   );
 
@@ -228,4 +233,12 @@ export async function uploadCheckinMedia(
 
   onStageChange?.('done');
   return confirmedAsset;
+}
+
+export async function uploadCheckinMedia(
+  localUri: string,
+  communityId?: string | null,
+  onStageChange?: (stage: UploadStage) => void,
+): Promise<MediaAssetResponse> {
+  return uploadMediaAsset(localUri, 'CHECKIN', communityId, onStageChange);
 }

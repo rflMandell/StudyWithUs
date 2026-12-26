@@ -102,6 +102,10 @@ export interface UserSearchItem {
 
 export type FollowStatus = 'SELF' | 'FOLLOWING' | 'REQUESTED' | 'NONE';
 
+export interface FollowActionResponse {
+  status: FollowStatus;
+}
+
 export interface FollowStatusResponse {
   status: FollowStatus;
   followersCount: number;
@@ -114,6 +118,9 @@ export interface FollowRequestItem {
   requesterUsername: string;
   requesterName: string;
   requesterAvatarUrl?: string | null;
+  username?: string;
+  name?: string;
+  avatarUrl?: string | null;
   createdAt: string;
 }
 

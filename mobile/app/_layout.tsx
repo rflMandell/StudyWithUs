@@ -11,6 +11,7 @@ import { BiometricLockScreen } from '@/components/BiometricLockScreen';
 import { Text } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { BiometricProvider, useBiometric } from '@/context/BiometricContext';
+import { NotificationProvider } from '@/context/NotificationContext';
 import { OfflineSyncProvider } from '@/context/OfflineSyncContext';
 import { useDeepLinkHandler } from '@/hooks/useDeepLinkHandler';
 import { setupQueryNetworkManagers } from '@/services/networkService';
@@ -50,7 +51,11 @@ function RootNavigator() {
     const isProtectedDeepLink =
       pathname.startsWith('/posts/') ||
       pathname.startsWith('/u/') ||
-      pathname.startsWith('/communities/');
+      pathname.startsWith('/communities/') ||
+      pathname === '/explore' ||
+      pathname === '/notifications' ||
+      pathname === '/analytics' ||
+      pathname === '/gamification';
 
     if (status === 'unauthenticated') {
       if (isProtectedDeepLink) {
@@ -170,9 +175,11 @@ export default function RootLayout() {
             persistOptions={{ persister: queryPersister }}
           >
             <AuthProvider>
-              <OfflineSyncProvider>
-                <AppShell />
-              </OfflineSyncProvider>
+              <NotificationProvider>
+                <OfflineSyncProvider>
+                  <AppShell />
+                </OfflineSyncProvider>
+              </NotificationProvider>
             </AuthProvider>
           </PersistQueryClientProvider>
         </ThemeProvider>

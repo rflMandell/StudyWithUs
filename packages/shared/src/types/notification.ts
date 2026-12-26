@@ -1,5 +1,7 @@
 export interface NotificationPreferences {
   commentsEnabled: boolean;
+  likesEnabled?: boolean;
+  followsEnabled?: boolean;
   rankingEnabled: boolean;
   challengeEnabled: boolean;
   invitationEnabled: boolean;
@@ -16,6 +18,7 @@ export interface InAppNotification {
   referenceType: string | null;
   referenceId: string | null;
   checkinId: string | null;
+  read?: boolean;
   readAt: string | null;
   createdAt: string;
 }
